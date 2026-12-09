@@ -1,0 +1,11 @@
+{
+  "name": "Zeetapee: The Last Key",
+  "short_name": "Zeetapee",
+  "description": "Infinite paths. Only one victor.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1230",
+  "theme_color": "#0d1230",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

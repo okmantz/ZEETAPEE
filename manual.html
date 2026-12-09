@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeetapee — Manual</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html,body{overflow:auto;height:auto}
+  .man{max-width:760px;margin:0 auto;padding:24px 18px 70px;line-height:1.55}
+  .man h1{font-size:clamp(40px,12vw,64px);text-align:center;margin:10px 0 0}
+  .man .sub{text-align:center;font-family:Cinzel,serif;letter-spacing:.14em;text-transform:uppercase;color:#d8dcff;margin:0 0 26px}
+  .man h2{font-family:Cinzel,serif;margin:34px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+  th,td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;vertical-align:top}
+  th{color:var(--gold);font-weight:600}
+  code,.kbd{background:rgba(255,255,255,.1);padding:1px 7px;border-radius:7px;font-family:ui-monospace,Menlo,monospace}
+  .kb{display:grid;gap:6px;justify-content:center;margin:16px 0;font-family:ui-monospace,Menlo,monospace}
+  .kb div{display:flex;gap:6px}
+  .kb span{width:34px;height:38px;display:grid;place-content:center;background:#1b2252;border:1px solid var(--line);border-radius:9px;font-weight:700}
+  .kb span.z{background:#2a6b4a;border-color:#5be3a1}.kb span.p{background:#7a5a10;border-color:var(--gold)}
+  .ex{background:rgba(255,255,255,.06);border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 12px 12px 0;margin:10px 0;white-space:pre-line}
+  nav{position:sticky;top:0;background:rgba(11,15,38,.9);backdrop-filter:blur(8px);padding:10px 14px;z-index:5;display:flex;gap:14px;font-size:14px;overflow-x:auto;white-space:nowrap}
+</style></head>
+<body>
+<nav><a href="./">▶ Play</a><a href="#goal">Goal</a><a href="#map">Map</a><a href="#text">Text play</a><a href="#modes">Quick &amp; Saga</a><a href="#world">World</a><a href="#combat">Combat</a><a href="#win">Winning</a></nav>
+<div class="man">
+<h1 class="logo">ZEETAPEE</h1><p class="sub">The Last Key — Manual</p>
+
+<h2 id="goal">🎯 Goal</h2>
+<p>Race across the keyboard map from <b>Z</b> to <b>P</b> while building your world, collecting resources, upgrading your army and battling rivals when paths cross. The first player to reach <b>P</b> claims the Last Key — and is crowned unless another player ambushes or overthrows them there.</p>
+
+<h2 id="map">🗺️ The Map</h2>
+<p>Every key is a land. Everyone starts on <b>Z</b> (a sanctuary — no fighting there). Move one key at a time: up, down, left or right. Z → X is right; X → S is up.</p>
+<div class="kb"><div><span>Q</span><span>W</span><span>E</span><span>R</span><span>T</span><span>Y</span><span>U</span><span>I</span><span>O</span><span class="p">P</span></div><div><span>A</span><span>S</span><span>D</span><span>F</span><span>G</span><span>H</span><span>J</span><span>K</span><span>L</span></div><div><span class="z">Z</span><span>X</span><span>C</span><span>V</span><span>B</span><span>N</span><span>M</span></div></div>
+<p>Each key has a terrain — 🌾 meadow, 🌲 forest, ⛰️ mountain, 🪷 swamp, 🏜️ desert or 🌊 water — and up to 4 building slots. Terrain changes how much a step costs and what you gather. Players can reshape it with magic, and every campaign has a different world.</p>
+
+<h2 id="text">💬 Play it over text</h2>
+<p>The app understands the same emoji language you would send in a text message. Type these into the ⌨️ <b>Text</b> panel — or send them to a friend and play entirely by SMS using the “Classic SMS rules” below.</p>
+<div class="ex">Player 1:  ➡️X
+Player 2:  ⬆️S
+Player 1:  ⚔️X
+Player 2:  🐉S
+Player 1:  ⬆️D
+Player 2:  ➡️D</div>
+<table id="cmds"><tr><th>Send</th><th>Does</th></tr></table>
+<p><b>Tips:</b> a letter after a command is the key it targets (<code>🌊B</code> floods key B). Numbers set quantity (<code>🏹3</code> trains three archers). Words work too: <code>build castle</code>, <code>train knight 3</code>, <code>move right x</code>, <code>status</code>.</p>
+
+<h3>Classic SMS rules (no app needed)</h3>
+<p>Two or more friends, one text thread, one action per message, taking turns.</p>
+<ul>
+<li>Everyone starts on <b>Z</b> with 🛡️×3 soldiers and 🪙 40.</li>
+<li><b>Move</b> one key per turn. Mountains and forests cost you your <i>next</i> turn (skip it).</li>
+<li><b>⛏️ Gather</b> gives +3 of the land’s resource (🪙 meadow · 🪵 forest · 🪨 mountain · ✨ swamp). 10 of a resource = one upgrade token.</li>
+<li><b>Train</b> 🛡️ (10🪙) · 🏹 (12🪙+4🪵) · 🐎 (25🪙+5🪨) · 🧙 (20🪙+10✨) — only at Z or where you built something.</li>
+<li><b>Build</b> a 🏰 (needs 50🪙 40🪨 20🪵) to protect a key: defenders there get +50%.</li>
+<li><b>Fight</b>: when someone sends <code>⚔️X</code> at a key you’re on, both add up army strength (🛡️ 4, 🏹 6, 🐎 8, 🧙 10, 🐉 45, 👹 30). Each rolls a d6 and adds it to their total ÷ 10. Higher wins; the loser loses half their army and steps back one key. First strike (🪤 ambush) adds +3.</li>
+<li><b>🐉 Summon</b> costs 60✨ + 40🪙: it joins you, or you can unleash it at a key two steps away to block rivals.</li>
+<li><b>Reach P first</b> and send <code>👑</code>. If nobody ambushes, challenges or out-fights you in the next 3 turns, <b>you win</b>.</li>
+</ul>
+
+<h2 id="modes">⚡ Quick &amp; 🏰 Saga — one campaign, two paces</h2>
+<p>You spend <b>⚡ action points</b> for everything (moves, building, fighting). Switch modes any time — you keep your hero, army and land.</p>
+<table>
+<tr><th></th><th>⚡ Quick</th><th>🏰 Saga</th></tr>
+<tr><td>Feels like</td><td>5 minutes here and there</td><td>An all-weekend grind</td></tr>
+<tr><td>Regeneration</td><td>1 point every 6 min (10/hour)</td><td>1 point every 20 s while you’re actively playing (+15 min after your last action), then back to Quick’s trickle</td></tr>
+<tr><td>Bank</td><td>up to 15 points (≈2½ h)</td><td>up to 120 points</td></tr>
+<tr><td>Screen</td><td>Big simple buttons: Move · Gather · Fight · Build</td><td>Full command dock: magic, army, summon, forge, allies, text</td></tr>
+</table>
+<p>Resources from your farms, mines, shrines and markets accumulate while you’re away (up to 24 hours’ worth), so your realm is always working.</p>
+
+<h2 id="world">🌍 Shape the world</h2>
+<h3>Structures</h3><table id="tStruct"><tr><th></th><th>Name</th><th>Cost</th><th>Effect</th></tr></table>
+<h3>Troops &amp; creatures</h3><table id="tUnits"><tr><th></th><th>Name</th><th>⚔️</th><th>❤️</th><th>Cost</th></tr></table>
+<h3>Magic</h3><table id="tSpells"><tr><th></th><th>Spell</th><th>Cost</th><th>Effect</th></tr></table>
+<h3>✍️ Forge a Legend</h3>
+<p>Invent your own creature or building: name it, pick an emoji, and distribute points between attack and health (or choose a structure’s role). It joins the world permanently — other players will meet your creations. Only your imagination limits the lore.</p>
+<h3>📜 Decrees</h3><p>Name any key you rule and etch a message into it for others to find.</p>
+<h3>🤝 Alliances</h3><p>Propose a pact. Allies can share keys without fighting, ignore each other’s beasts, use each other’s portals, gift resources and share defenses. Betrayal is always one tap away.</p>
+
+<h2 id="combat">⚔️ Combat</h2>
+<ul>
+<li>Entering a key with hostile monsters starts a fight. Win and you loot 🪙 ✨ and walk in; lose and you’re driven back.</li>
+<li><b>🪤 Ambush</b>: stand quietly on a key (not Z). The first enemy to enter is hit first (+60% in round one). Ambushes are hidden from others on screen.</li>
+<li><b>Defense</b>: castles, towers, walls and terrain reduce damage to the defender. Mountains +15%, forests +8%.</li>
+<li><b>Sieges</b>: attack enemy buildings with no defender present to batter them down. Capture a 🏰 and the land is yours.</li>
+<li>Losing a fight costs army and 15% of your resources (taken by the winner). If you’re wiped out you wake at Z.</li>
+<li>Wild beasts that you 🐉 unleash ignore you and your allies — and ambush anyone else, even someone already standing there.</li>
+</ul>
+
+<h2 id="win">🏆 Winning</h2>
+<p>Reach <b>P</b> to claim the Last Key. The campaign’s <b>coronation</b> timer (classic instant, 10 min, 1 h or 1 day) starts. Hold P until it ends — anyone can challenge you, and if you are defeated or step away the crown drops. When someone is crowned the <b>era ends</b>: the winner is written into the Legends, everyone returns to Z with 60% of their wealth and half their army, and the world — every castle, mountain, dragon and decree — stays for the next era. Prefer no ending at all? Create an <b>endless sandbox</b>.</p>
+</div>
+<script type="module">
+import {STRUCTS,UNITS,CREATURES,SPELLS,RES,TRAINABLE} from './js/data.js';
+const cost=c=>c?Object.entries(c).map(([k,v])=>v+RES[k].e).join(' '):'—';
+const add=(id,rows)=>{document.getElementById(id).insertAdjacentHTML('beforeend',rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join(''))};
+add('tStruct',Object.values(STRUCTS).map(s=>[s.e,s.n,cost(s.cost),s.d]));
+add('tUnits',[...Object.values(UNITS).filter(u=>u.cost),...Object.values(CREATURES)].map(u=>[u.e,u.n+(u.fly?' (flies)':''),u.atk,u.hp,cost(u.cost)]));
+add('tSpells',Object.values(SPELLS).map(s=>[s.e,s.n,cost(s.cost),s.d]));
+const cmds=[['➡️X ⬅️Z ⬆️S ⬇️X','Move to the neighboring key (letter = destination)'],['⚔️X','Attack whatever is at key X (yours or a neighbor)'],['⛏️','Gather from the land you stand on'],['🪤','Lay an ambush on your key'],
+['🐉S  👹S  🔥S  🐺S  🌳S  🧌S','Summon: on your own key it joins you; on another key (≤2 away) it is unleashed there'],
+['🏰 🗼 🧱 🚜 🪓 ⚒️ 🛕 🏪 ⛺ 🌉 🚪 🪺','Build castle · tower · wall · farm · sawmill · mine · shrine · market · barracks · bridge · portal · roost'],
+['🌊B ⛰️B 🌲B 🌾B 🏜️B 🪷B','Flood · raise mountain · grow forest · bless meadow · scorch desert · sink swamp at key B (≤2 away)'],
+['🛡️ 🏹3 🐎 🧙2','Train soldiers, archers, knights, mages (number = how many)'],['🌀D','Blink to key D (≤3 away, costs 40✨)'],['🤝 Ana','Offer or accept an alliance with a player'],['upgrade atk / upgrade hp','Hone your army'],['quick / saga','Switch pace'],['status','Show your position, resources and army']];
+add('cmds',cmds.map(c=>['<code>'+c[0]+'</code>',c[1]]));
+</script>
+</body></html>

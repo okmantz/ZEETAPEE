@@ -1,0 +1,43 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.isString() && newData.val().length < 64"
+      }
+    },
+    "campaigns": {
+      "$cid": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists()"
+        },
+        "members": {
+          ".read": "auth != null && root.child('campaigns').child($cid).child('members').child(auth.uid).exists()",
+          "$uid": { ".write": "auth != null && auth.uid === $uid" }
+        },
+        "state": {
+          ".read": "auth != null && root.child('campaigns').child($cid).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && (!data.exists() || root.child('campaigns').child($cid).child('members').child(auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length < 600000"
+        },
+        "chat": {
+          ".read": "auth != null && root.child('campaigns').child($cid).child('members').child(auth.uid).exists()",
+          "$mid": {
+            ".write": "auth != null && !data.exists() && root.child('campaigns').child($cid).child('members').child(auth.uid).exists()",
+            ".validate": "newData.child('x').isString() && newData.child('x').val().length <= 280 && newData.child('u').val() === auth.uid"
+          }
+        }
+      }
+    }
+  }
+}
