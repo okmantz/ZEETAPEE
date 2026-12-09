@@ -1,26 +1,35 @@
-// Zeetapee: The Last Key — app shell: lobby, campaigns, HUD, action sheets.
+// Zeetapee: The Last Key — app shell: lobby, hero select, map + explore views, HUD, action sheets.
+// Two layers, one persistent campaign:  🗺️ Map (choose where to go)  ·  🌲 Explore (walk around inside a territory).
 import { createStore } from './store.js';
 import * as E from './engine.js';
 import * as D from './data.js';
 import { World3D } from './world3d.js';
+import { Explore3D } from './explore3d.js';
+import { heroSelect } from './hero.js';
+import { entryPoint } from './local.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const aj = (o) => esc(JSON.stringify(o));
 const app = $('#app');
-let store, world = null, G = null;
+let store, world = null, ex = null, G = null;
 
 /* ---------------- toasts / helpers ---------------- */
 function toast(msg, kind = '') {
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3300);
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3600);
 }
 const me = () => G && G.st && G.st.players[store.uid];
 const fmt = (n) => Math.floor(n);
-const heroUrl = (f) => new URL('assets/' + f, document.baseURI).href;
+const assetUrl = (f) => new URL('assets/' + f, document.baseURI).href;
 const costChips = (cost, p) => Object.entries(cost).map(([k, v]) => `<span class="cost ${p && (p.res[k] || 0) < v ? 'no' : ''}">${v}${D.RES[k].e}</span>`).join('');
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return h ? `${h}h ${m}m` : `${m}:${String(r).padStart(2, '0')}`; };
 const ownerName = (st, id) => (st.players[id] || {}).name || 'Unclaimed';
+const raceOf = (p) => D.RACES[p && p.race] || D.RACES.human;
+const costText = (c) => Object.entries(c || {}).map(([k, v]) => `${v}${D.RES[k].e}`).join(' ');
+const NEEDS_AT = new Set(['harvest', 'search', 'investigate', 'delve', 'raid', 'quest']);
+const seenGuide = () => { try { return localStorage.getItem('zp:guided') === '1'; } catch { return true; } };
+const setGuide = () => { try { localStorage.setItem('zp:guided', '1'); } catch { /* ignore */ } };
 
 /* ---------------- boot & routing ---------------- */
 document.addEventListener('click', onActClick);
@@ -38,12 +47,12 @@ function route() {
 }
 
 /* ---------------- sheets ---------------- */
-function closeSheet() { const el = $('.sheet-wrap'); if (el) el.remove(); if (G) { G.sheetId = null; } }
+function closeSheet() { const el = $('.sheet-wrap'); if (el) el.remove(); const was = G && G.sheetId; if (G) { G.sheetId = null; } if (was === 'digest' && G) store.act(G.cid, { a: 'seen' }); }
 function openSheet(title, html, { tall = false, onMount } = {}) {
   const old = $('.sheet-wrap'); const keepScroll = old && old.querySelector('.sheet-b') ? old.querySelector('.sheet-b').scrollTop : 0; if (old) old.remove();
-  const el = document.createElement('div'); el.className = 'sheet-wrap';
-  el.innerHTML = `<div class="sheet ${tall ? 'tall' : ''}"><div class="sheet-h"><b>${title}</b><button class="x" data-close>✕</button></div><div class="sheet-b">${html}</div></div>`;
-  el.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  const el = document.createElement('div'); el.className = 'sheet-wrap' + (G ? '' : ' modal');
+  el.innerHTML = `<div class="sheet ${tall ? 'tall' : ''}" role="dialog" aria-label="${esc(title.replace(/<[^>]+>/g, ''))}"><div class="sheet-h"><b>${title}</b><button class="x" data-close aria-label="Close">✕</button></div><div class="sheet-b">${html}</div></div>`;
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === el) closeSheet(); });
   document.body.appendChild(el);
   const b = $('.sheet-b', el); b.scrollTop = keepScroll;
   if (onMount) onMount(b, el);
@@ -55,53 +64,75 @@ function openSheet(title, html, { tall = false, onMount } = {}) {
 /* ================================================================== */
 function renderHome() {
   const online = store.kind === 'online';
-  app.innerHTML = `<div class="home" style="--bgimg:url(${heroUrl('hero1.jpg')})"><div class="wrap">
-    <div class="brand"><div class="tl">The Last Key</div><h1 class="logo">ZEETAPEE</h1><p>Infinite paths. Only one victor.</p></div>
-    <div class="card"><div class="row" style="margin-bottom:10px"><span class="badge ${online ? 'on' : 'loc'}">${online ? '● Online realms' : '◌ Local sandbox'}</span>
-      ${online ? '' : '<small class="muted" style="flex:3">Add your Firebase config to play with friends online. Open this page in two tabs to test two players.</small>'}</div>
-      <label class="f" style="margin-top:0">Your hero’s name</label><input id="nm" maxlength="16" placeholder="Wanderer" value="${esc(store.name)}">
-      <div class="row" style="margin-top:12px"><button class="btn gold" id="bCreate">⚔️ New Campaign</button><button class="btn" id="bJoin">🔑 Join by Code</button></div></div>
-    <div class="card"><h3>Your Campaigns</h3><div id="camps" class="list"><small class="muted">Loading…</small></div></div>
-    <div class="footer"><a href="manual.html">📖 Manual &amp; Text-Play Rules</a>${online && store.isGuest ? '<a href="#" id="gsign">🔐 Save account (Google)</a>' : ''}</div>
+  app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('hero1.jpg')})"><div class="wrap">
+    <div class="brand"><div class="tl">The Last Key</div><h1 class="logo">ZEETAPEE</h1><p>Explore. Build. Reshape the world.</p></div>
+    <div class="card"><label class="f" style="margin-top:0">Your name</label><input id="nm" maxlength="16" placeholder="Wanderer" value="${esc(store.name)}" autocomplete="nickname">
+      <div class="big-actions">
+        <button class="bigbtn gold" id="bSolo"><span>🧙</span><b>Play Solo</b><small>You vs AI rivals · starts in seconds</small></button>
+        <button class="bigbtn" id="bFriends"><span>👥</span><b>Play with Friends</b><small>Shared world · invite by code</small></button>
+      </div>
+      <button class="btn ghost" id="bJoin" style="width:100%;margin-top:10px">🔑 Join a friend’s realm with a code</button>
+      <p class="mini ${online ? 'good' : 'muted'}" style="margin:10px 0 0;text-align:center">${online ? '● Online — realms are shared and always saved' : '◌ Local sandbox on this device. Add your Firebase config to play with friends online.'}</p></div>
+    <div class="card"><h3>Your realms</h3><div id="camps" class="list"><small class="muted">Loading…</small></div></div>
+    <div class="footer"><a href="manual.html">📖 Manual &amp; text-play</a><a href="#" id="bGuide">❓ How to play</a>${online && store.isGuest ? '<a href="#" id="gsign">🔐 Save account</a>' : ''}</div>
   </div></div>`;
   store.listMine((arr) => {
     const el = $('#camps'); if (!el) return;
-    el.innerHTML = arr.length ? arr.map((c) => `<div class="camp" data-cid="${esc(c.cid)}"><div><b>${esc(c.name)}</b><br><small>Code ${esc(c.code || '—')}</small></div><span>▶</span></div>`).join('') : '<small class="muted">No campaigns yet — create one, or join a friend’s with their code.</small>';
-    el.querySelectorAll('.camp').forEach((n) => n.onclick = () => { saveName(); location.hash = '#/c/' + encodeURIComponent(n.dataset.cid); });
+    el.innerHTML = arr.length ? arr.map((c) => `<div class="camp" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl('races/' + ((D.RACES[c.race] || D.RACES.human).img))})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · code ${esc(c.code || '—')}</small></div><button class="x" data-forget="${esc(c.cid)}" aria-label="Remove from list">✕</button><span>▶</span></div>`).join('') : '<small class="muted">No realms yet — start one above. It takes 20 seconds.</small>';
+    el.querySelectorAll('.camp').forEach((n) => n.onclick = (e) => {
+      const f = e.target.closest('[data-forget]');
+      if (f) { e.stopPropagation(); if (confirm('Remove this realm from your list? (The realm itself is not deleted.)')) store.forget(f.dataset.forget); return; }
+      saveName(); location.hash = '#/c/' + encodeURIComponent(n.dataset.cid);
+    });
   });
   const saveName = () => { const v = $('#nm').value.trim(); if (v) store.setName(v); return v; };
-  $('#bCreate').onclick = () => { if (!saveName()) { toast('Pick a hero name first', 'bad'); $('#nm').focus(); return; } createDialog(); };
-  $('#bJoin').onclick = () => { if (!saveName()) { toast('Pick a hero name first', 'bad'); $('#nm').focus(); return; } joinDialog(); };
+  const need = () => { if (!saveName()) { toast('Type your name first', 'bad'); $('#nm').focus(); return false; } return true; };
+  $('#bSolo').onclick = () => { if (need()) createDialog('solo'); };
+  $('#bFriends').onclick = () => { if (need()) createDialog('multi'); };
+  $('#bJoin').onclick = () => { if (need()) joinDialog(); };
+  $('#bGuide').onclick = (e) => { e.preventDefault(); guideSheet(); };
   const gs = $('#gsign'); if (gs) gs.onclick = async (e) => { e.preventDefault(); try { await store.signInGoogle(); toast('Account saved ✔', 'good'); renderHome(); } catch (er) { toast(er.message, 'bad'); } };
 }
 
-function createDialog() {
-  const local = store.kind === 'local';
-  openSheet('New Campaign', `
-    <label class="f">Realm name</label><input id="cn" maxlength="40" placeholder="The Shattered Keyboard" value="">
-    <label class="f">Victory</label>
-    <div class="seg" id="winSeg"><button class="on" data-v="race">🏁 Race to P</button><button data-v="sandbox">🌍 Endless sandbox</button></div>
-    <div id="corWrap"><label class="f">Coronation (how long the first to reach P must hold it)</label>
-      <select id="cor">${D.CORONATIONS.map((c, i) => `<option value="${c.ms}" ${i === 1 ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
-    <label class="f">Max players</label><select id="mx">${[2, 3, 4, 5, 6, 8].map((n) => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    ${local ? '<label class="f"><input type="checkbox" id="bots" checked style="width:auto"> Add a rival warlock (AI)</label>' : ''}
-    <p class="muted" style="font-size:13px">Everyone in a campaign shares one world. Switch between ⚡ Quick and 🏰 Saga play any time — no need to start over.</p>
-    <button class="btn gold" id="go" style="width:100%;margin-top:6px">Create Realm</button>`,
+function createDialog(mode) {
+  const solo = mode === 'solo';
+  openSheet(solo ? '🧙 New Solo Realm' : '👥 New Shared Realm', `
+    <label class="f" style="margin-top:0">Realm name</label><input id="cn" maxlength="40" placeholder="${esc(store.name || 'My')}’s Realm" value="">
+    <label class="f">How do you win?</label>
+    <div class="goals" id="goals">${Object.entries(D.VICTORY).map(([k, v], i) => `<button class="goal ${i === 0 ? 'on' : ''}" data-v="${k}"><span>${v.e}</span><b>${v.n}</b><small>${esc(v.d)}</small></button>`).join('')}</div>
+    <details class="adv"><summary>⚙️ Advanced options</summary>
+      <div id="tgW" style="display:none"><label class="f" id="tgL">Target</label><select id="tg"></select></div>
+      <div id="corWrap"><label class="f">Coronation — how long the first hero to reach P must hold it</label><select id="cor">${D.CORONATIONS.map((c, i) => `<option value="${c.ms}" ${i === 1 ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+      ${solo ? '' : `<label class="f">Max players</label><select id="mx">${[2, 3, 4, 5, 6, 8].map((n) => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
+      <label class="f">AI rivals</label><select id="bots">${[0, 1, 2, 3].map((n) => `<option ${n === (solo ? 1 : 0) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    </details>
+    <p class="muted mini" style="margin:12px 0 0">Next you’ll pick your hero. ${solo ? 'You can invite friends to a solo realm later — just share its code.' : 'You’ll get an invite code to share.'}</p>
+    <button class="btn gold" id="go" style="width:100%;margin-top:10px">Choose your hero →</button>`,
   { onMount(b) {
     let win = 'race';
-    b.querySelectorAll('#winSeg button').forEach((x) => x.onclick = () => { b.querySelectorAll('#winSeg button').forEach((y) => y.classList.remove('on')); x.classList.add('on'); win = x.dataset.v; $('#corWrap', b).style.display = win === 'race' ? '' : 'none'; });
+    const upd = () => {
+      const v = D.VICTORY[win]; $('#corWrap', b).style.display = win === 'race' ? '' : 'none';
+      $('#tgW', b).style.display = v.goals ? '' : 'none';
+      if (v.goals) { $('#tgL', b).textContent = `Target (${v.unit})`; $('#tg', b).innerHTML = v.goals.map((g) => `<option ${g === v.def ? 'selected' : ''}>${g}</option>`).join(''); }
+    };
+    b.querySelectorAll('.goal').forEach((x) => x.onclick = () => { b.querySelectorAll('.goal').forEach((y) => y.classList.remove('on')); x.classList.add('on'); win = x.dataset.v; upd(); });
+    upd();
     $('#go', b).onclick = async () => {
-      const btn = $('#go', b); btn.disabled = true;
+      const name = $('#cn', b).value.trim() || `${store.name}’s Realm`; const bots = parseInt($('#bots', b).value, 10); const max = solo ? 1 + bots : parseInt($('#mx', b).value, 10);
+      const goal = D.VICTORY[win].goals ? parseInt($('#tg', b).value, 10) : null; const cor = parseInt($('#cor', b).value, 10);
+      closeSheet();
+      const race = await heroSelect({ campaign: name, players: 1 + bots, max, bg: assetUrl('hero2.jpg') });
+      if (!race) return createDialog(mode);
       try {
-        const cid = await store.createCampaign({ name: $('#cn', b).value.trim() || `${store.name}'s Realm`, win, coronationMs: parseInt($('#cor', b).value, 10), max: parseInt($('#mx', b).value, 10), bots: local ? $('#bots', b).checked : false, player: { name: store.name } });
-        closeSheet(); location.hash = '#/c/' + encodeURIComponent(cid);
-      } catch (e) { toast(e.message, 'bad'); btn.disabled = false; }
+        const cid = await store.createCampaign({ name, win, coronationMs: cor, goal, max, bots, mode, player: { name: store.name, color: D.PLAYER_COLORS[0], race } });
+        location.hash = '#/c/' + encodeURIComponent(cid);
+      } catch (e) { toast(e.message, 'bad'); }
     };
   } });
 }
 function joinDialog() {
-  openSheet('Join a Realm', `<label class="f">Invite code</label><input id="jc" maxlength="8" placeholder="ABCDE" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px;text-align:center"><button class="btn gold" id="go" style="width:100%;margin-top:12px">Enter</button>`, {
-    onMount(b) { $('#go', b).onclick = async () => { try { const cid = await store.findByCode($('#jc', b).value); closeSheet(); location.hash = '#/c/' + encodeURIComponent(cid); } catch (e) { toast(e.message, 'bad'); } }; },
+  openSheet('🔑 Join a Realm', `<label class="f" style="margin-top:0">Invite code</label><input id="jc" maxlength="8" placeholder="ABCDE" style="text-transform:uppercase;letter-spacing:.3em;font-size:24px;text-align:center" autocapitalize="characters" autocomplete="off"><button class="btn gold" id="go" style="width:100%;margin-top:12px">Find realm</button>`, {
+    onMount(b) { $('#go', b).onclick = async () => { try { const cid = await store.findByCode($('#jc', b).value); closeSheet(); location.hash = '#/c/' + encodeURIComponent(cid); } catch (e) { toast(e.message, 'bad'); } }; $('#jc', b).focus(); },
   });
 }
 
@@ -113,43 +144,57 @@ async function enterGame(cid) {
   let meta; try { meta = await store.getMeta(cid); } catch (e) { meta = null; }
   if (!meta) { app.innerHTML = `<div class="splash"><div class="logo">ZEETAPEE</div><p>That realm couldn’t be found.<br><a href="#/">← Back</a></p></div>`; return; }
   if (!(await store.isMember(cid))) {
-    app.innerHTML = `<div class="home" style="--bgimg:url(${heroUrl('hero2.jpg')})"><div class="wrap"><div class="brand"><div class="tl">You are invited to</div><h1 class="logo" style="font-size:40px">${esc(meta.name)}</h1></div>
-      <div class="card"><label class="f" style="margin-top:0">Your hero’s name</label><input id="nm" maxlength="16" value="${esc(store.name)}" placeholder="Wanderer">
-      <button class="btn gold" id="jn" style="width:100%;margin-top:12px">⚔️ Enter the Realm</button><p class="footer"><a href="#/">← Back</a></p></div></div></div>`;
-    $('#jn').onclick = async () => { const n = $('#nm').value.trim(); if (!n) return toast('Pick a name', 'bad'); store.setName(n); try { await store.join(cid, { name: n }); } catch (e) { return toast(e.message, 'bad'); } enterGame(cid); };
+    app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('hero2.jpg')})"><div class="wrap"><div class="brand"><div class="tl">You are invited to</div><h1 class="logo" style="font-size:40px">${esc(meta.name)}</h1></div>
+      <div class="card"><label class="f" style="margin-top:0">Your name</label><input id="nm" maxlength="16" value="${esc(store.name)}" placeholder="Wanderer">
+      <button class="btn gold" id="jn" style="width:100%;margin-top:12px">Choose your hero →</button><p class="footer"><a href="#/">← Back</a></p></div></div></div>`;
+    $('#jn').onclick = async () => {
+      const n = $('#nm').value.trim(); if (!n) return toast('Type your name first', 'bad'); store.setName(n);
+      const race = await heroSelect({ campaign: meta.name, players: 2, max: 4, bg: assetUrl('hero2.jpg') }); if (!race) return;
+      try { await store.join(cid, { name: n, color: D.PLAYER_COLORS[Math.floor(Math.random() * D.PLAYER_COLORS.length)], race }); } catch (e) { return toast(e.message, 'bad'); }
+      route();
+    };
     return;
   }
-  G = { cid, st: null, sel: null, sheetId: null, chat: [], lastLog: -1, tab: 'chat', lastText: '', ticking: false };
+  G = { cid, st: null, sel: null, sheetId: null, arg: null, chat: [], lastLog: -1, tab: 'chat', lastText: '', ticking: false, view: 'map', near: null, nearList: [], arrive: null };
   buildGameDom();
   world = new World3D($('#stage'), { onPick: (k) => select(k) });
   G.unsub = store.subscribe(cid, { state: onState, chat: (c) => { G.chat = c; if (G.sheetId === 'chat') refreshChat(); }, error: (e) => toast('Sync error: ' + (e.message || e), 'bad') });
   G.timer = setInterval(tick, 1000);
-  window.__zp = { get st() { return G && G.st; }, world, store, G }; // handy for debugging in the console
+  window.__zp = { get st() { return G && G.st; }, get world() { return world; }, get ex() { return ex; }, store, get G() { return G; }, E, D }; // handy for debugging in the console
 }
 
 function leaveGame() {
   closeSheet();
-  if (G) { clearInterval(G.timer); G.unsub && G.unsub(); G = null; }
+  if (G) { clearInterval(G.timer); G.unsub && G.unsub(); }
+  G = null;
+  if (ex) { ex.destroy(); ex = null; }
   if (world) { world.destroy(); world = null; }
 }
 
 function buildGameDom() {
-  app.innerHTML = `<div class="game quick" id="game">
-    <div id="stage"></div>
+  app.innerHTML = `<div class="game" id="game">
+    <div id="stage"></div><div id="exstage"></div>
     <div class="hud hud-top">
-      <div class="bar"><button class="ibtn" id="bMenu" aria-label="Menu">☰</button><div class="ttl"><b id="tName">…</b><small id="tSub"></small></div><button class="ibtn" id="bMap" aria-label="Overview">🗺️</button><button class="ibtn" id="bChat" aria-label="Chat and log">💬</button></div>
-      <div class="res"><div class="chips" id="chips"></div>
-        <div class="apwrap"><div class="apbar"><i id="apFill"></i></div><div class="apt" id="apTxt"></div>
-          <div class="mode"><button data-m="quick">⚡ Quick</button><button data-m="saga">🏰 Saga</button></div></div></div>
-      <div class="plist" id="plist"></div><div id="banner"></div>
+      <div class="bar"><button class="ibtn" id="bMenu" aria-label="Menu">☰</button><button class="ttl" id="bTtl"><b id="tName">…</b><small id="tSub"></small></button>
+        <button class="ibtn" id="bPlayers" aria-label="Players and alliances">👥</button><button class="ibtn" id="bChat" aria-label="Chat and activity">💬<i id="chatDot" class="dot" hidden></i></button><button class="ibtn" id="bHelp" aria-label="How to play">❓</button></div>
+      <div class="res"><div class="chips" id="chips"></div><button class="energy" id="bEnergy" aria-label="Energy"><div class="apbar"><i id="apFill"></i></div><div class="apt" id="apTxt"></div></button></div>
+      <button class="hint" id="hint"></button><div id="banner"></div>
     </div>
     <div class="feed" id="feed"></div>
-    <div class="hud hud-bot"><div id="tilep"></div><div class="dock" id="dock"></div></div>
+    <div class="exui" id="exui" hidden>
+      <div class="exname" id="exname"></div>
+      <canvas id="mini" class="minimap" width="150" height="150"></canvas>
+      <div class="exbtns"><button id="exMap" aria-label="Back to map"><span>🗺️</span>Map</button><button id="exBuild" aria-label="Build"><span>🏗️</span>Build</button><button id="exFight" aria-label="Army and magic"><span>🛡️</span>Army</button><button id="exMore" aria-label="More"><span>⋯</span>More</button></div>
+      <div class="joy" id="joy"><i></i></div>
+      <div class="ctx" id="ctx"></div>
+    </div>
+    <div class="hud hud-bot" id="hudBot"><div id="tilep"></div><div class="dock" id="dock"></div></div>
   </div>`;
-  $('#bMenu').onclick = () => showSheet('menu'); $('#bChat').onclick = () => showSheet('chat');
-  $('#bMap').onclick = () => { G.over = !G.over; if (G.over) world.focusBoard(); else world.focus(me().pos, 15); };
-  document.querySelectorAll('.mode button').forEach((b) => b.onclick = () => doAct({ a: 'mode', mode: b.dataset.m }));
-  // generic action buttons inside any sheet / panel
+  $('#bMenu').onclick = () => showSheet('menu'); $('#bTtl').onclick = () => showSheet('menu'); $('#bChat').onclick = () => showSheet('chat');
+  $('#bPlayers').onclick = () => showSheet('allies'); $('#bHelp').onclick = () => guideSheet(); $('#bEnergy').onclick = () => showSheet('energy');
+  $('#hint').onclick = () => { const h = G.hintAct; if (h) h(); };
+  $('#exMap').onclick = () => leaveExplore(); $('#exBuild').onclick = () => showSheet('build'); $('#exFight').onclick = () => showSheet('army'); $('#exMore').onclick = () => showSheet('more');
+  setupJoystick();
 }
 function onActClick(e) {
   const b = e.target.closest('[data-a]'); if (!b || !G) return;
@@ -160,36 +205,44 @@ function onActClick(e) {
 /* ---------------- state flow ---------------- */
 function onState(st) {
   if (!G) return;
+  E.ensureState(st, store.now());
   const first = !G.st; const prevPos = G.st && G.st.players[store.uid] && G.st.players[store.uid].pos; G.st = st;
   if (!st.players[store.uid]) return;
   world.setState(st, store.uid);
-  // new log entries → fx + toasts
-  const maxI = st.log.length ? st.log[st.log.length - 1].i : 0;
-  if (first) { G.lastLog = maxI; const p = me(); G.sel = null; world.focus(p.pos, 17); }
-  else {
+  const maxI = st.log.length ? st.log[st.log.length - 1].i : 0; const p = me();
+  if (first) {
+    G.lastLog = maxI; G.sel = null; world.focus(p.pos, 20);
+    const dg = E.digestFor(st, store.uid);
+    if (dg.length) setTimeout(() => { if (G && !G.sheetId) showSheet('digest'); }, 600);
+    else if (!seenGuide()) setTimeout(() => { if (G && !G.sheetId) guideSheet(); }, 700);
+  } else {
     for (const l of st.log) if (l.i > G.lastLog) {
-      if (['combat', 'spawn', 'spell', 'build', 'win', 'gather', 'fall'].includes(l.k) && l.key) world.fx(l.key, l.k);
+      if (['combat', 'spawn', 'spell', 'build', 'win', 'gather', 'fall', 'raze', 'discover'].includes(l.k) && l.key) world.fx(l.key, l.k === 'raze' ? 'combat' : l.k === 'discover' ? 'win' : l.k);
       const mine = l.u === store.uid;
-      if (!mine && ['combat', 'spawn', 'win', 'crown', 'ally', 'fall', 'forge', 'ambush', 'spell'].includes(l.k)) toast(l.m, l.k === 'win' ? 'epic' : l.k === 'combat' || l.k === 'ambush' ? 'bad' : '');
-      else if (mine && ['win'].includes(l.k)) toast(l.m, 'epic');
+      if (l.tg === store.uid && l.k === 'raze') toast(l.m, 'bad');
+      else if (!mine && ['combat', 'spawn', 'win', 'crown', 'ally', 'fall', 'forge', 'ambush', 'spell', 'event', 'discover'].includes(l.k)) toast(l.m, l.k === 'win' ? 'epic' : l.k === 'combat' || l.k === 'ambush' ? 'bad' : '');
+      else if (mine && l.k === 'win') toast(l.m, 'epic');
+      if (ex && l.key === p.pos && !mine) ex.burst(l.k === 'combat' || l.k === 'raze' ? 'combat' : 'magic');
       pushFeed(l.m);
     }
     G.lastLog = maxI;
   }
-  const np = me().pos; if (!first && prevPos && prevPos !== np) { world.focus(np); }
+  const np = p.pos;
+  if (!first && prevPos && prevPos !== np) { world.focus(np); if (G.view === 'explore' && ex) reloadExplore(G.arrive); G.arrive = null; }
+  else if (G.view === 'explore' && ex) ex.update(st, store.now());
   renderAll();
 }
 function pushFeed(m) { const f = $('#feed'); if (!f) return; const d = document.createElement('div'); d.textContent = m; f.appendChild(d); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => d.remove(), 9000); }
 
-function renderAll() { renderHUD(); renderPlayers(); renderDock(); renderTilePanel(); refreshHighlights(); refreshLiveSheet(); }
+function renderAll() { renderHUD(); renderHint(); renderDock(); renderTilePanel(); refreshHighlights(); refreshLiveSheet(); if (G.view === 'explore') renderCtx(); }
 
 function renderHUD() {
   const st = G.st, p = me(); if (!p) return; const now = store.now();
   $('#tName').textContent = st.name;
-  $('#tSub').textContent = `Era ${st.era} · Code ${st.set.code || '—'} · ${Object.keys(st.players).length} players`;
-  $('#chips').innerHTML = Object.entries(D.RES).map(([k, r]) => `<span>${r.e} ${fmt(p.res[k])}</span>`).join('');
-  document.querySelectorAll('.mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === p.mode));
-  $('#game').classList.toggle('saga', p.mode === 'saga'); $('#game').classList.toggle('quick', p.mode !== 'saga');
+  const R = raceOf(p);
+  $('#tSub').textContent = `${R.e} ${p.name} · ${D.VICTORY[st.set.win] ? D.VICTORY[st.set.win].n : ''}`;
+  $('#chips').innerHTML = Object.entries(D.RES).map(([k, r]) => `<span title="${r.n}">${r.e} ${fmt(p.res[k])}</span>`).join('') + `<span title="Renown">⭐ ${p.renown || 0}</span>`;
+  $('#game').classList.toggle('saga', p.mode === 'saga'); $('#game').classList.toggle('ex', G.view === 'explore');
   const b = $('#banner');
   if (st.crown) {
     const h = st.players[st.crown.uid]; const left = st.crown.since + st.set.coronationMs - now;
@@ -201,9 +254,9 @@ function tickAP() {
   const p = me(); if (!p) return; const now = store.now(); const ap = E.apOf(p, now), cap = E.capOf(p);
   $('#apFill').style.width = Math.min(100, (ap / cap) * 100) + '%';
   let note = '';
-  if (p.mode === 'saga') note = E.sagaActive(p, now) ? ' 🔥' : ' (idle)';
-  else if (ap < cap) { const frac = ap - Math.floor(ap); note = ` +1 in ${clock((1 - frac) * D.CONF.QUICK_MS)}`; }
-  $('#apTxt').innerHTML = `<b>⚡ ${fmt(ap)}/${cap}</b><br><small class="muted">${note}</small>`;
+  if (p.mode === 'saga') note = E.sagaActive(p, now) ? ' 🔥' : '';
+  else if (ap < cap) { const frac = ap - Math.floor(ap); note = ` · +1 in ${clock((1 - frac) * D.CONF.QUICK_MS)}`; }
+  $('#apTxt').innerHTML = `<b>⚡ ${fmt(ap)}/${cap}</b><small>${note}</small>`;
 }
 function tick() {
   if (!G || !G.st) return;
@@ -213,44 +266,68 @@ function tick() {
     const left = st.crown.since + st.set.coronationMs - now; const el = $('#cLeft'); if (el) el.textContent = clock(left);
     if (left <= 0 && !G.ticking && me()) { G.ticking = true; store.act(G.cid, { a: 'tick' }).finally(() => setTimeout(() => { G && (G.ticking = false); }, 4000)); }
   }
+  if (!(G.beat > now - 60000) && me()) { G.beat = now; if (now - st.wt > D.CONF.BEAT_MS) store.act(G.cid, { a: 'tick' }); } // let the living world catch up
 }
 
-function renderPlayers() {
-  const st = G.st; const crown = st.crown && st.crown.uid;
-  $('#plist').innerHTML = Object.values(st.players).map((p) => `<div class="pchip ${p.id === store.uid ? 'me' : ''}" data-pid="${esc(p.id)}"><i style="background:${p.color}"></i>${esc(p.emoji || '🙂')} <b>${esc(p.name)}</b> <span class="muted">${p.pos}</span>${crown === p.id ? '👑' : ''}${E.isAlly(st, store.uid, p.id) && p.id !== store.uid ? '🤝' : ''}</div>`).join('');
-  document.querySelectorAll('.pchip').forEach((c) => c.onclick = () => { const p = st.players[c.dataset.pid]; if (p) select(p.pos); });
+/* ---------------- "what should I do?" ---------------- */
+function pathTo(st, p, target) { // breadth-first search over steps and known passes
+  const prev = { [p.pos]: null }; const q = [p.pos]; const fly = E.armyTotals(st, p).fly;
+  while (q.length) {
+    const k = q.shift(); if (k === target) break;
+    for (const r of E.routesFrom(st, p, k)) { if (r.to in prev) continue; const rg = st.regions[r.to]; if (rg.t === 'water' && !fly && !rg.st.some((s) => (D.STRUCTS[s.k] || {}).bridge)) continue; prev[r.to] = k; q.push(r.to); }
+  }
+  if (!(target in prev)) return null;
+  const path = []; let k = target; while (k !== null) { path.unshift(k); k = prev[k]; } return path;
+}
+function nextHint(st, p, now) {
+  const w = st.set.win; const ap = E.apOf(p, now);
+  if (st.crown && st.crown.uid !== p.id) { const h = st.players[st.crown.uid]; return { t: `👑 ${h ? h.name : 'Someone'} holds ${D.GOAL}! Go stop them.`, act: () => { const path = pathTo(st, p, D.GOAL); if (path && path[1]) select(D.GOAL); } }; }
+  if (ap < 1) return { t: '⚡ Out of energy — it refills on its own. Tap to see how.', act: () => showSheet('energy') };
+  if (p.quest) { const q = p.quest; return { t: `📜 ${q.txt} (${q.have}/${q.need})`, act: () => showSheet('journal') }; }
+  if (w === 'race') {
+    const path = pathTo(st, p, D.GOAL);
+    if (p.pos === D.GOAL) return { t: '👑 You stand on the Last Key! Hold it.', act: null };
+    if (path) return { t: `🏁 Reach the Last Key (${D.GOAL}) — ${path.length - 1} step${path.length > 2 ? 's' : ''} away. Tap to go.`, act: () => showSheet('move') };
+    return { t: `🌊 The way to ${D.GOAL} is cut off — build a 🌉 bridge or cast a spell.`, act: () => showSheet('magic') };
+  }
+  if (w === 'conquest') { const n = E.ownedKeys(st, p.id).length; return { t: `🏰 Rule ${st.set.goal} territories — you hold ${n}. Claim land with a 🚩 banner or castle.`, act: () => (G.view === 'explore' ? showSheet('build') : enterExplore()) }; }
+  if (w === 'renown') return { t: `⭐ Earn ${st.set.goal} renown (${p.renown || 0}) — explore ruins, delve caves, slay monsters.`, act: () => (G.view === 'explore' ? null : enterExplore()) };
+  if (G.view === 'map' && p.res.gold < 20) return { t: '🌲 Step inside the territory and gather some resources.', act: () => enterExplore() };
+  return { t: '🌍 Sandbox: build, explore and reshape the world however you like.', act: () => showSheet('more') };
+}
+function renderHint() {
+  const el = $('#hint'); const p = me(); if (!p) return; const h = nextHint(G.st, p, store.now()); G.hintAct = h.act; el.textContent = h.t; el.classList.toggle('tap', !!h.act);
 }
 
+/* ---------------- dock (map view) ---------------- */
 function renderDock() {
-  const p = me(); const saga = p.mode === 'saga';
-  const items = saga
-    ? [['🧭', 'Move', 'move'], ['⛏️', 'Gather', 'gather'], ['🏗️', 'Build', 'build'], ['🔮', 'Magic', 'magic'], ['🛡️', 'Army', 'army'], ['🐉', 'Summon', 'summon'], ['✍️', 'Forge', 'forge'], ['🤝', 'Allies', 'allies'], ['⌨️', 'Text', 'text']]
-    : [['🧭', 'Move', 'move'], ['⛏️', 'Gather', 'gather'], ['⚔️', 'Fight', 'fight'], ['🏗️', 'Build', 'build'], ['⋯', 'More', 'more']];
-  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}"><span>${e}</span>${l}</button>`).join('');
+  const items = [['🧭', 'Travel', 'move'], ['🌲', 'Explore', 'explore'], ['🏗️', 'Build', 'build'], ['⚔️', 'Fight', 'fight'], ['⋯', 'More', 'more']];
+  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}" class="${id === 'explore' ? 'hot' : ''}"><span>${e}</span>${l}</button>`).join('');
   document.querySelectorAll('#dock button').forEach((b) => b.onclick = () => dockTap(b.dataset.d));
+  $('#hudBot').style.display = G.view === 'map' ? '' : 'none';
 }
 function dockTap(id) {
-  if (id === 'gather') return doAct({ a: 'gather' });
+  if (id === 'explore') return enterExplore();
   if (id === 'fight') return quickFight();
-  if (id === 'more') return showSheet('more');
   showSheet(id);
 }
 function quickFight() {
   const p = me(), st = G.st; const keys = [p.pos, ...Object.values(D.neighbors(p.pos))];
   for (const k of keys) {
     if (k === D.START) continue;
-    const foes = Object.values(st.players).some((q) => q.id !== p.id && q.pos === k && !E.isAlly(st, p.id, q.id)) || st.regions[k].mon.some((m) => !(m.by && E.isAlly(st, m.by, p.id))) || st.regions[k].st.some((s) => !E.isAlly(st, s.by, p.id));
+    const foes = Object.values(st.players).some((q) => q.id !== p.id && q.pos === k && !E.isAlly(st, p.id, q.id)) || st.regions[k].mon.some((m) => !(m.by && E.isAlly(st, m.by, p.id))) || st.regions[k].st.some((s) => !s.by || !E.isAlly(st, s.by, p.id));
     if (foes) return doAct({ a: 'attack', key: k });
   }
-  toast('No enemies in reach. Move closer — or summon trouble 🐉', '');
+  toast('No enemies in reach. Travel closer — or explore to find camps and beasts.', '');
 }
 
 async function doAct(action) {
   if (!G) return;
+  if (ex && G.view === 'explore' && !action.at && NEEDS_AT.has(action.a)) action.at = ex.getPos();
   const p = me(); const txt = actionText(action, p);
   const r = await store.act(G.cid, action);
   if (!r.ok) { toast(r.error, 'bad'); return r; }
-  if (action.a !== 'mode' && action.a !== 'tick') { G.lastText = txt; toast(r.msg, 'good'); }
+  if (action.a !== 'mode' && action.a !== 'tick' && action.a !== 'pos' && action.a !== 'seen') { G.lastText = txt || G.lastText; toast(r.msg, 'good'); }
   else if (action.a === 'mode') toast(r.msg, 'good');
   return r;
 }
@@ -260,71 +337,161 @@ function actionText(a, p) {
     case 'move': { const d = D.dirBetween(p.pos, a.to); return `${d ? D.DIR_EMOJI[d] : '🌀'}${a.to}`; }
     case 'attack': return `⚔️${a.key || p.pos}`;
     case 'summon': return `${(D.CREATURES[a.type] || st.bestiary[a.type] || { e: '✨' }).e}${a.wild ? a.key : ''}`;
-    case 'build': return `${(D.STRUCTS[a.kind] || st.bestiary[a.kind] || { e: '🏗️' }).e}`;
+    case 'build': return a.kind === 'banner' ? '🚩' : `${(D.STRUCTS[a.kind] || st.bestiary[a.kind] || { e: '🏗️' }).e}`;
     case 'spell': return `${D.SPELLS[a.spell].e}${a.key || ''}`;
-    case 'gather': return '⛏️'; case 'ambush': return '🪤';
+    case 'gather': case 'harvest': return '⛏️'; case 'ambush': return '🪤';
     case 'train': return `${D.UNITS[a.type].e}${a.n > 1 ? a.n : ''}`;
     case 'blink': return `🌀${a.to}`;
     case 'ally': return `🤝${(st.players[a.to] || {}).name || ''}`;
+    case 'delve': return '🕳️'; case 'search': return '🔍'; case 'investigate': return '🗿';
     default: return '';
   }
 }
 
-/* ---------------- selection / tile panel ---------------- */
+/* ---------------- "what will this cost?" — the one rule, shown before you commit ---------------- */
+function preview(act) {
+  const p = me(); if (!G || !G.st || !p) return null;
+  if (ex && G.view === 'explore' && !act.at && NEEDS_AT.has(act.a)) act = { ...act, at: ex.getPos() };
+  return E.previewAction(G.st, store.uid, act, store.now());
+}
+function previewLine(pr) {
+  if (!pr) return '';
+  if (!pr.ok) return `<span class="pv no">🚫 ${esc(pr.error)}</span>`;
+  const bits = []; if (pr.ap) bits.push(`${Math.ceil(pr.ap)}⚡`); if (pr.cost && Object.keys(pr.cost).length) bits.push(costText(pr.cost));
+  return `<span class="pv ok">${bits.length ? 'Costs ' + bits.join(' · ') : 'Free'}</span>`;
+}
+
+/* ================================================================== */
+/*                         MAP VIEW (layer 1)                          */
+/* ================================================================== */
 function select(k) {
   if (!G || !G.st || !me()) return;
+  if (G.view !== 'map') return;
   G.sel = k; world.focus(k); renderTilePanel(); refreshHighlights(); refreshLiveSheet();
 }
 function moveInfo(k) {
-  const p = me(); if (!Object.values(D.neighbors(p.pos)).includes(k)) return null;
-  try { return { cost: E.moveCost(G.st, p, k) }; } catch (e) { return { err: e.message }; }
+  const p = me(); if (!E.routesFrom(G.st, p, p.pos).some((r) => r.to === k)) return null;
+  const pr = preview({ a: 'move', to: k }); return pr.ok ? { cost: Math.ceil(pr.ap) } : { err: pr.error };
 }
 function refreshHighlights() {
-  const p = me(), st = G.st; if (!p) return;
-  const moves = Object.values(D.neighbors(p.pos)).filter((k) => !moveInfo(k).err);
+  const p = me(), st = G.st; if (!p || !world) return;
+  const moves = E.routesFrom(st, p, p.pos).map((r) => r.to).filter((k) => { const m = moveInfo(k); return m && !m.err; });
   const foes = [p.pos, ...Object.values(D.neighbors(p.pos))].filter((k) => k !== D.START && (Object.values(st.players).some((q) => q.id !== p.id && q.pos === k && !E.isAlly(st, p.id, q.id)) || st.regions[k].mon.some((m) => !(m.by && E.isAlly(st, m.by, p.id)))));
   world.highlight({ sel: G.sel, moves, foes });
 }
+function poiSummary(r) { return (r.po || []).map((x) => { const i = D.poiInfo(x); return `<span class="tag">${i.e} ${esc(i.n)}</span>`; }).join(''); }
 function renderTilePanel() {
-  const el = $('#tilep'); const k = G.sel; if (!k) { el.innerHTML = ''; return; }
+  const el = $('#tilep'); const k = G.sel; if (!k || G.view !== 'map') { el.innerHTML = ''; return; }
   const st = G.st, p = me(), r = st.regions[k], T = D.TERRAIN[r.t]; const dd = D.dist(p.pos, k);
   const here = Object.values(st.players).filter((q) => q.pos === k);
   const own = E.regionOwner(st, k);
   const tags = [
     ...r.st.map((s) => { const d = E.structDef(st, s.k); return `<span class="tag" style="border-color:${(st.players[s.by] || {}).color || '#888'}">${d.e} ${esc(d.n)} <small class="muted">${fmt(s.hp)}hp</small></span>`; }),
     ...r.mon.map((m) => { const d = E.unitDef(st, m.k); return `<span class="tag" style="border-color:#ff6b7f">${d.e} ${esc(d.n)} <small class="muted">${fmt(m.hp)}hp${m.by ? ' · ' + esc(ownerName(st, m.by)) : ''}</small></span>`; }),
-    ...here.map((q) => `<span class="tag" style="border-color:${q.color}">${esc(q.emoji || '🙂')} ${esc(q.name)} <small class="muted">⚔️${E.powerOf(st, q)}</small></span>`),
+    ...here.map((q) => `<span class="tag" style="border-color:${q.color}">${raceOf(q).e} ${esc(q.name)} <small class="muted">⚔️${E.powerOf(st, q)}</small></span>`),
+    poiSummary(r),
   ].join('');
-  const acts = [];
-  const mi = moveInfo(k);
-  if (mi && !mi.err) acts.push(`<button class="btn" data-a="${aj({ a: 'move', to: k })}">${D.DIR_EMOJI[D.dirBetween(p.pos, k)]} Move here · ${mi.cost}⚡</button>`);
-  else if (mi && mi.err) acts.push(`<button class="btn ghost" disabled>🚫 ${esc(mi.err.slice(0, 44))}…</button>`);
-  if (k === p.pos) {
-    acts.push(`<button class="btn ghost" data-a="${aj({ a: 'gather' })}">⛏️ Gather</button>`);
-    if (k !== D.START) acts.push(`<button class="btn ghost" data-a="${aj({ a: 'ambush' })}">🪤 Ambush</button>`);
-    acts.push(`<button class="btn ghost" id="bDecree">📜 Name this land</button>`);
-  }
-  if (dd <= 1 && k !== D.START) acts.push(`<button class="btn ghost" data-a="${aj({ a: 'attack', key: k })}">⚔️ Attack</button>`);
+  const acts = []; const mi = moveInfo(k);
+  const route = E.routesFrom(st, p, p.pos).find((x) => x.to === k);
+  if (mi && !mi.err) acts.push(`<button class="btn" data-a="${aj({ a: 'move', to: k })}">${route.via === 'pass' ? '🕳️ Hidden path' : D.DIR_EMOJI[D.dirBetween(p.pos, k)] + ' Go here'} · ${mi.cost}⚡${r.mon.some((m) => !m.by) ? ' ⚠️' : ''}</button>`);
+  else if (mi && mi.err) acts.push(`<button class="btn ghost" disabled>🚫 ${esc(mi.err.slice(0, 48))}</button>`);
+  if (k === p.pos) acts.push(`<button class="btn" id="bEnter">🌲 Explore inside</button>`);
+  if (dd <= 1 && k !== D.START && k !== p.pos) acts.push(`<button class="btn ghost" data-a="${aj({ a: 'attack', key: k })}">⚔️ Attack</button>`);
   if (dd >= 1 && dd <= 2 && k !== D.START && k !== D.GOAL) acts.push(`<button class="btn ghost" id="bMagicHere">🔮 Reshape land</button>`);
   if (dd >= 1 && dd <= 2 && k !== D.START) acts.push(`<button class="btn ghost" id="bUnleash">🐉 Unleash a beast</button>`);
-  if (dd >= 1 && dd <= 3) acts.push(`<button class="btn ghost" data-a="${aj({ a: 'blink', to: k })}">🌀 Blink · ✨40</button>`);
   const portals = (kk) => st.regions[kk].st.some((s) => (D.STRUCTS[s.k] || {}).portal && E.isAlly(st, s.by, p.id));
   if (k !== p.pos && portals(k) && portals(p.pos)) acts.push(`<button class="btn" data-a="${aj({ a: 'portal', to: k })}">🚪 Portal · 1⚡</button>`);
-  el.innerHTML = `<div class="tilep"><h4><span>${T.e} Key ${k} · ${T.n}${r.n ? ' — “' + esc(r.n) + '”' : ''}</span><button class="x" id="tpX">✕</button></h4>
-    ${r.dc ? `<p>📜 “${esc(r.dc)}”</p>` : ''}<p class="muted">${own ? 'Ruled by ' + esc(ownerName(st, own)) + ' · ' : ''}${r.st.length}/4 slots · move cost ${T.cost >= 99 ? '🌊 blocked' : T.cost + '⚡'}</p>
-    <div class="tags">${tags || '<span class="muted" style="font-size:13px">Empty land.</span>'}</div><div class="acts">${acts.join('')}</div></div>`;
-  $('#tpX').onclick = () => { G.sel = null; renderTilePanel(); refreshHighlights(); refreshLiveSheet(); };
-  const d = $('#bDecree'); if (d) d.onclick = () => showSheet('decree');
+  el.innerHTML = `<div class="tilep"><h4><span>${T.e} ${esc(E.regionName(st, k))} <small class="muted">· key ${k} · ${T.n}</small></span><button class="x" id="tpX" aria-label="Close">✕</button></h4>
+    ${r.dc ? `<p>📜 “${esc(r.dc)}”</p>` : ''}<p class="muted mini">${own ? 'Ruled by ' + esc(ownerName(st, own)) + ' · ' : ''}${r.st.length}/4 buildings</p>
+    <div class="tags">${tags || '<span class="muted mini">Open land.</span>'}</div><div class="acts">${acts.join('')}</div></div>`;
+  $('#tpX').onclick = () => { G.sel = null; renderTilePanel(); refreshHighlights(); };
+  const en = $('#bEnter'); if (en) en.onclick = () => enterExplore();
   const m = $('#bMagicHere'); if (m) m.onclick = () => showSheet('magic');
   const u = $('#bUnleash'); if (u) u.onclick = () => showSheet('summon');
 }
 
 /* ================================================================== */
+/*                      EXPLORE VIEW (layer 2)                         */
+/* ================================================================== */
+function exitsFor(st, p) { return Object.entries(D.neighbors(p.pos)).map(([dir, to]) => ({ dir, to, via: 'step' })); }
+function enterExplore(at = null) {
+  if (!G || !G.st || !me()) return;
+  const p = me(); G.view = 'explore'; G.sel = null; closeSheet();
+  world.pause(); $('#stage').style.visibility = 'hidden'; $('#exui').hidden = false; $('#exstage').style.display = 'block';
+  if (ex) { ex.destroy(); ex = null; }
+  try {
+    ex = new Explore3D($('#exstage'), { onNear: onNear, onGate: onGate, onAction: () => ctxRun(0), onMove: (pos) => { store.act(G.cid, { a: 'pos', at: pos }); } });
+    ex.attachMinimap($('#mini'));
+    ex.load(G.st, p.pos, store.uid, { at, exits: exitsFor(G.st, p) });
+  } catch (e) { console.error(e); toast('Couldn’t start 3D exploration on this device — staying on the map.', 'bad'); leaveExplore(); return; }
+  $('#exname').textContent = `📍 ${E.regionName(G.st, p.pos)} · ${D.TERRAIN[G.st.regions[p.pos].t].n}`;
+  renderAll();
+  if (!G.exTip) { G.exTip = 1; toast('Drag to look around. Use the stick to walk. The big button does the right thing.', ''); }
+}
+function reloadExplore(dir) {
+  const p = me(); const at = dir ? entryPoint(dir) : null;
+  ex.load(G.st, p.pos, store.uid, { at, exits: exitsFor(G.st, p) });
+  $('#exname').textContent = `📍 ${E.regionName(G.st, p.pos)} · ${D.TERRAIN[G.st.regions[p.pos].t].n}`;
+}
+function leaveExplore() {
+  if (!G) return; const pos = ex && ex.getPos();
+  if (ex) { ex.destroy(); ex = null; }
+  G.view = 'map'; G.near = null; $('#exui').hidden = true; $('#exstage').style.display = 'none'; $('#stage').style.visibility = '';
+  if (world) { world.resume(); world.focus(me().pos, 15); }
+  if (pos) store.act(G.cid, { a: 'pos', at: pos });
+  renderAll();
+}
+async function onGate(exit) {
+  if (!G || !me()) return; const from = me().pos;
+  const r = await doAct({ a: 'move', to: exit.to });
+  if (!r || !r.ok || me().pos === from) { if (ex) { const p = ex.getPos(); ex.pos = [p[0] * 0.8, p[1] * 0.8]; ex.target = null; } return; }
+  G.arrive = exit.dir; // onState (already delivered) reloads the explorer; make sure when it was a bit late
+  if (ex && ex.key !== me().pos) { reloadExplore(exit.dir); G.arrive = null; renderAll(); }
+}
+function onNear(top, list) { if (!G) return; G.near = top; G.nearList = list || []; renderCtx(); }
+
+const NODE = { tree: ['🌳', 'Chop tree'], log: ['🪵', 'Saw log'], crop: ['🌾', 'Forage grain'], ore: ['⛏️', 'Mine ore'], crystal: ['💎', 'Cut crystal'], shroom: ['🍄', 'Pick glowshroom'], seam: ['🪙', 'Pan gold'], ice: ['🧊', 'Chip ice'], pearl: ['🦪', 'Dive for pearls'], treasure: ['☄️', 'Claim meteor treasure'] };
+function ctxItems() {
+  if (!G || !G.st || !me()) return []; const out = [];
+  for (const n of (G.nearList || []).slice(0, 4)) {
+    if (n.type === 'node') { if (out.some((o) => o.nk === n.node.k)) continue; const [e, l] = NODE[n.node.k] || ['✋', 'Harvest']; out.push({ nk: n.node.k, e, l, act: { a: 'harvest', node: n.id }, off: n.depleted ? 'Regrowing…' : '', fx: { kind: 'gather', x: n.x, z: n.z } }); }
+    else if (n.type === 'mon') { const d = E.unitDef(G.st, n.mon.k) || {}; out.push({ e: '⚔️', l: `Fight ${d.n || 'beast'}`, act: { a: 'attack', key: G.st.players[store.uid].pos }, fx: { kind: 'combat', x: n.x, z: n.z } }); }
+    else if (n.type === 'pass') { const known = E.passKnown(G.st, me(), n.poi.pass); const other = n.poi.pass.a === ex.key ? n.poi.pass.b : n.poi.pass.a; out.push(known ? { e: '🕳️', l: `Take hidden path → ${other}`, act: { a: 'move', to: other } } : { e: '🔍', l: 'Search the strange rock', act: { a: 'search' }, fx: { kind: 'discover', x: n.x, z: n.z } }); }
+    else if (n.type === 'poi') { const po = n.poi.po; const i = D.poiInfo(po); const lab = { village: 'Enter village', camp: 'Raider camp', cave: 'Explore cave', ruin: 'Investigate ruin', stronghold: 'Approach stronghold' }[n.poi.k]; out.push({ e: i.e, l: lab, sheet: n.poi.k === 'village' ? 'village' : 'place', arg: n.poi.id }); }
+    else if (n.type === 'plot' && !out.some((o) => o.sheet === 'build')) out.push({ e: '🏗️', l: 'Build here', sheet: 'build' });
+  }
+  return out;
+}
+function renderCtx() {
+  const el = $('#ctx'); if (!el || G.view !== 'explore') return; const items = ctxItems(); G.ctx = items;
+  if (!items.length) { el.innerHTML = `<div class="ctxhint">Walk up to something — trees, caves, villages, beasts…</div>`; return; }
+  el.innerHTML = items.map((it, i) => {
+    const pr = it.act ? preview(it.act) : null;
+    return `<button class="ctxbtn ${i === 0 ? 'main' : 'sub'} ${it.off || (pr && !pr.ok) ? 'dim' : ''}" data-ci="${i}"><span class="ce">${it.e}</span><span class="cl"><b>${esc(it.l)}</b>${it.off ? `<small>${it.off}</small>` : pr ? `<small>${pr.ok ? (pr.ap ? Math.ceil(pr.ap) + '⚡' : '') + (pr.cost && Object.keys(pr.cost).length ? ' ' + costText(pr.cost) : '') : esc(pr.error.slice(0, 40))}</small>` : ''}</span></button>`;
+  }).join('');
+  el.querySelectorAll('.ctxbtn').forEach((b) => b.onclick = () => ctxRun(+b.dataset.ci));
+}
+async function ctxRun(i) {
+  const it = (G.ctx || [])[i]; if (!it || G.sheetId) return;
+  if (it.sheet) { G.arg = it.arg || null; return showSheet(it.sheet); }
+  const r = await doAct({ ...it.act });
+  if (r && r.ok && ex) { if (it.fx) { ex.burst(it.fx.kind, it.fx.x, it.fx.z); ex.pop(r.msg.length < 16 ? r.msg : '✔', it.fx.x, it.fx.z); } }
+}
+function setupJoystick() {
+  const joy = $('#joy'), knob = $('i', joy); let id = null, cx = 0, cy = 0; const R = 46;
+  const set = (e) => { let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy); if (d > R) { dx = dx / d * R; dy = dy / d * R; } knob.style.transform = `translate(${dx}px,${dy}px)`; if (ex) ex.setInput(dx / R, -dy / R); };
+  joy.addEventListener('pointerdown', (e) => { id = e.pointerId; joy.setPointerCapture(id); const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; if (ex) ex.setInput(0, 0); };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
+
+/* ================================================================== */
 /*                              SHEETS                                */
 /* ================================================================== */
-const LIVE = new Set(['move', 'build', 'magic', 'army', 'summon', 'allies', 'more']);
+const LIVE = new Set(['move', 'build', 'magic', 'army', 'summon', 'allies', 'more', 'village', 'place', 'journal', 'energy']);
 function showSheet(id) { G.sheetId = id; renderSheet(); }
-function refreshLiveSheet() { if (G && G.sheetId && LIVE.has(G.sheetId)) renderSheet(); }
+function refreshLiveSheet() { if (G && G.sheetId && LIVE.has(G.sheetId) && !document.activeElement.matches('input,select,textarea')) renderSheet(); }
 
 function renderSheet() {
   const id = G.sheetId, st = G.st, p = me(); if (!p) return;
@@ -332,22 +499,32 @@ function renderSheet() {
   const out = S(st, p);
   const prev = G.sheetId; openSheet(out.title, out.html, { tall: out.tall, onMount: out.mount }); G.sheetId = prev;
 }
+const banner = (art, title, sub) => art ? `<div class="banner-art" style="background-image:linear-gradient(180deg,rgba(8,10,28,0) 35%,rgba(8,10,28,.88)),url(${assetUrl('places/' + art)})"><h3>${title}</h3><small>${sub || ''}</small></div>` : `<div class="banner-art plain"><h3>${title}</h3><small>${sub || ''}</small></div>`;
+const actBtn = (act, label, cls = 'btn gold', close = true) => { const pr = preview(act); const bad = pr && !pr.ok; return `<button class="${cls} full" ${bad ? 'disabled' : ''} data-a="${aj(act)}" ${close ? 'data-close-after' : ''}>${label}</button><div class="pvrow">${previewLine(pr)}</div>`; };
 
 const sheets = {
-  more: () => ({ title: 'More', html: `<div class="grid">${[['🔮', 'Magic', 'magic'], ['🛡️', 'Army', 'army'], ['🐉', 'Summon', 'summon'], ['✍️', 'Forge a Legend', 'forge'], ['🤝', 'Allies', 'allies'], ['⌨️', 'Text Commands', 'text'], ['🪤', 'Ambush', 'ambush']].map(([e, l, id]) => `<button class="card-btn" data-go="${id}"><span class="big">${e}</span><b>${l}</b></button>`).join('')}</div>`,
-    mount: (b) => b.querySelectorAll('[data-go]').forEach((x) => x.onclick = () => { if (x.dataset.go === 'ambush') { closeSheet(); doAct({ a: 'ambush' }); } else showSheet(x.dataset.go); }) }),
+  more: () => ({ title: 'More', html: `<div class="grid">${[['🔮', 'Magic', 'magic'], ['🛡️', 'Army', 'army'], ['🐉', 'Summon', 'summon'], ['📜', 'Journal', 'journal'], ['📖', 'Chronicle', 'chronicle'], ['👤', 'Profile', 'profile'], ['✍️', 'Forge', 'forge'], ['🤝', 'Allies', 'allies'], ['⌨️', 'Text play', 'text'], ['🪤', 'Ambush', 'ambush'], ['🔄', 'My realms', 'realms'], ['❓', 'How to play', 'guide']].map(([e, l, id]) => `<button class="card-btn" data-go="${id}"><span class="big">${e}</span><b>${l}</b></button>`).join('')}</div>`,
+    mount: (b) => b.querySelectorAll('[data-go]').forEach((x) => x.onclick = () => { const g = x.dataset.go; if (g === 'ambush') { closeSheet(); doAct({ a: 'ambush' }); } else if (g === 'guide') { closeSheet(); guideSheet(); } else showSheet(g); }) }),
 
   move: (st, p) => {
-    const n = D.neighbors(p.pos); const cell = (d) => { const k = n[d]; if (!k) return '<div></div>'; const mi = moveInfo(k); const r = st.regions[k]; return `<button ${mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: k })}" data-close-after><b>${D.DIR_EMOJI[d]}</b>${k} ${D.TERRAIN[r.t].e}<small>${mi.err ? 'blocked' : mi.cost + '⚡'}${r.mon.length ? ' · 👾' : ''}</small></button>`; };
-    return { title: `Move from ${p.pos}`, html: `<div class="dpad"><div></div>${cell('up')}<div></div>${cell('left')}<div class="mid">📍</div>${cell('right')}<div></div>${cell('down')}<div></div></div><p class="muted" style="text-align:center;font-size:13px">One key at a time — or tap glowing keys on the map. Race to <b>${D.GOAL}</b>!</p>` };
+    const n = D.neighbors(p.pos);
+    const cell = (d) => { const k = n[d]; if (!k) return '<div></div>'; const mi = moveInfo(k); const r = st.regions[k]; const mon = r.mon.some((m) => !m.by);
+      return `<button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: k })}" data-close-after><b>${D.DIR_EMOJI[d]}</b>${k} ${D.TERRAIN[r.t].e}<small>${mi && mi.err ? '🚫' : mi.cost + '⚡'}${mon ? ' ⚠️' : ''}</small><small class="nm">${esc(E.regionName(st, k).slice(0, 14))}</small></button>`; };
+    const passes = E.routesFrom(st, p, p.pos).filter((r) => r.via === 'pass').map((r) => { const mi = moveInfo(r.to); return `<div class="it"><span style="font-size:24px">🕳️</span><div class="grow"><b>${esc(r.name)}</b><br><small class="muted">to ${r.to} · ${esc(E.regionName(st, r.to))}</small></div><button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: r.to })}" data-close-after>${mi && !mi.err ? mi.cost + '⚡' : '🚫'} Go</button></div>`; }).join('');
+    const path = st.set.win === 'race' ? pathTo(st, p, D.GOAL) : null; const nxt = path && path[1];
+    return { title: `🧭 Travel from ${p.pos}`, html: `<div class="dpad"><div></div>${cell('up')}<div></div>${cell('left')}<div class="mid">📍<small>${p.pos}</small></div>${cell('right')}<div></div>${cell('down')}<div></div></div>
+      ${nxt ? `<button class="btn gold full" style="margin-top:12px" data-a="${aj({ a: 'move', to: nxt })}" data-close-after>🏁 Next step toward ${D.GOAL}: ${nxt}</button>` : ''}
+      ${passes ? `<h4 class="sh">Hidden paths you know</h4><div class="list">${passes}</div>` : ''}
+      <p class="muted mini" style="text-align:center">One key at a time. Rough terrain costs more ⚡. Tap a key on the map for details. Explore inside a territory to find secret passages that skip whole regions.</p>` };
   },
 
   build: (st, p) => {
     const r = st.regions[p.pos];
+    const own = E.regionOwner(st, p.pos);
     const items = [...Object.entries(D.STRUCTS), ...Object.entries(st.bestiary).filter(([, v]) => v.type === 'structure')];
-    const html = `<p class="muted" style="margin-top:0">Building at <b>${p.pos}</b> (${r.st.length}/${D.CONF.SLOTS} slots) · 3⚡ each</p><div class="grid">` + items.map(([k, d]) => {
-      let why = ''; if (d.on && !d.on.includes(r.t)) why = `Only on ${d.on.join('/')}`; else if (r.t === 'water' && !d.bridge) why = 'Not on water'; else if (!E.canAfford(p, d.cost)) why = 'Need resources'; else if (d.max && r.st.some((s) => s.k === k)) why = 'One per key'; else if (r.st.length >= D.CONF.SLOTS) why = 'Key full';
-      return `<button class="card-btn" ${why ? 'disabled' : ''} data-a="${aj({ a: 'build', kind: k })}" data-close-after><span class="big">${d.e}</span><b>${esc(d.n)}</b><small>${costChips(d.cost, p)}</small><small class="muted">${esc(d.d || (d.custom ? 'Your creation' : ''))} ${why ? `<i class="warn">${why}</i>` : ''}</small></button>`;
+    const html = `<p class="muted" style="margin-top:0">Building at <b>${esc(E.regionName(st, p.pos))}</b> (${p.pos}) · ${r.st.length}/${D.CONF.SLOTS} slots${own ? ` · ruled by <b>${esc(ownerName(st, own))}</b>` : ' · unclaimed'}</p><div class="grid">` + items.map(([k, d]) => {
+      const pr = preview({ a: 'build', kind: k });
+      return `<button class="card-btn" ${pr && !pr.ok ? 'disabled' : ''} data-a="${aj({ a: 'build', kind: k })}" data-close-after><span class="big">${d.e}</span><b>${esc(d.n)}</b><small>${pr && pr.ok ? previewLine(pr) : costChips(d.cost, p)}</small><small class="muted">${esc(d.d || (d.custom ? 'Your creation' : ''))}</small>${pr && !pr.ok ? `<i class="warn">${esc(pr.error)}</i>` : ''}</button>`;
     }).join('') + '</div>';
     return { title: '🏗️ Build', html };
   },
@@ -391,7 +568,7 @@ const sheets = {
       const ally = E.isAlly(st, p.id, q.id), out = st.prop[`${p.id}|${q.id}`], inc = st.prop[`${q.id}|${p.id}`];
       const btn = ally ? `<button class="red" data-a="${aj({ a: 'break', with: q.id })}">Break</button>` : inc ? `<button data-a="${aj({ a: 'ally', to: q.id })}">Accept 🤝</button>` : out ? '<small class="muted">Offer sent</small>' : `<button data-a="${aj({ a: 'ally', to: q.id })}">Propose 🤝</button>`;
       const gift = ally ? `<button data-a="${aj({ a: 'gift', to: q.id, res: 'gold', amt: 20 })}">🎁 20🪙</button>` : '';
-      return `<div class="it"><i style="width:12px;height:12px;border-radius:50%;background:${q.color}"></i><div class="grow"><b>${esc(q.emoji || '')} ${esc(q.name)}</b> ${ally ? '🤝' : ''}<br><small class="muted">at ${q.pos} · ⚔️${E.powerOf(st, q)} · ${q.wins ? '🏆' + q.wins : 'no crowns yet'}</small></div>${gift}${btn}</div>`;
+      return `<div class="it"><i style="width:12px;height:12px;border-radius:50%;background:${q.color}"></i><div class="grow"><b>${(D.RACES[q.race] || {}).e || ''} ${esc(q.name)}</b> ${ally ? '🤝' : ''}<br><small class="muted">at ${q.pos} · ⚔️${E.powerOf(st, q)} · ${q.wins ? '🏆' + q.wins : 'no crowns yet'}</small></div>${gift}${btn}</div>`;
     }).join('') + '</div><p class="muted" style="font-size:13px">Allies can share keys without fighting, ignore each other’s beasts, use each other’s portals and share castle defenses.</p>' : '<p class="muted">You’re the only one here. Share the code <b>' + esc(st.set.code || '') + '</b> with friends!</p>';
     return { title: '🤝 Allies', html };
   },
@@ -445,20 +622,117 @@ const sheets = {
       $('#tcopy', b).onclick = () => copy(G.lastText || '⛏️'); $('#tstat', b).onclick = () => copy(`${me().name}\n` + E.statusText(G.st, store.uid, store.now()));
     } }),
 
-  chat: () => ({ title: '💬 Realm Chat & Log', tall: true, html: `<div class="tabs"><button data-t="chat" class="${G.tab === 'chat' ? 'on' : ''}">Chat</button><button data-t="log" class="${G.tab === 'log' ? 'on' : ''}">Chronicle</button></div><div id="cbody"></div>`,
+  chat: () => ({ title: '💬 Realm Chat & Log', tall: true, html: `<div class="tabs"><button data-t="chat" class="${G.tab === 'chat' ? 'on' : ''}">Chat</button><button data-t="log" class="${G.tab === 'log' ? 'on' : ''}">Activity</button></div><div id="cbody"></div>`,
     mount: (b) => { b.querySelectorAll('.tabs button').forEach((x) => x.onclick = () => { G.tab = x.dataset.t; renderSheet(); }); refreshChat(b); } }),
 
-  menu: (st, p) => ({ title: esc(st.name), tall: true, html: `<div class="card" style="margin-top:0"><b>Invite friends</b><p class="muted" style="margin:4px 0">Code <b style="font-size:22px;letter-spacing:.2em;color:var(--gold)">${esc(st.set.code || '—')}</b></p><div class="row"><button class="btn ghost" id="mCopy">📋 Copy invite link</button><button class="btn ghost" id="mShare">📤 Share</button></div></div>
-    <div class="card"><b>Play your way</b><p class="muted" style="font-size:13px;margin:4px 0"><b>⚡ Quick</b> — a trickle of action points (1 every 6 min, up to ${D.CONF.QUICK_CAP}). Perfect for a few minutes here and there.<br><b>🏰 Saga</b> — while you’re actively playing, points flow ~18× faster (cap ${D.CONF.SAGA_CAP}) for a weekend-long grind. Same realm, same hero — flip any time.</p></div>
-    <div class="card"><b>Realm</b><p class="muted" style="font-size:13px;margin:4px 0">${st.set.win === 'race' ? `🏁 Race to <b>${D.GOAL}</b> — hold it ${st.set.coronationMs ? clock(st.set.coronationMs) : 'instantly (classic)'} to be crowned. The world persists into the next era.` : '🌍 Endless sandbox — build, conquer, create.'}<br>Era ${st.era}.</p>
-      ${st.legends.length ? '<b>🏆 Legends</b>' + st.legends.slice().reverse().map((l) => `<div class="logline">Era ${l.era}: <b style="color:${l.color}">${esc(l.name)}</b></div>`).join('') : ''}</div>
-    <div class="row"><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="manual.html" target="_blank">📖 Manual</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/">🏠 Lobby</a></div>`,
+
+  village: (st, p) => {
+    const r = st.regions[p.pos]; const po = (r.po || []).find((x) => x.id === G.arg) || (r.po || []).find((x) => x.k === 'village'); if (!po) return { title: 'Village', html: '<p class="muted">There is no village here.</p>' };
+    const i = D.poiInfo(po); const news = st.hist.slice(-4).reverse();
+    const q = p.quest;
+    const resSel = (id, def) => `<select id="${id}">${Object.entries(D.RES).map(([k, v]) => `<option value="${k}" ${k === def ? 'selected' : ''}>${v.e} ${v.n}</option>`).join('')}</select>`;
+    return { title: `${i.e} ${esc(i.n)}`, tall: true, html: `${banner(i.art, esc(i.n), esc(i.d))}
+      <h4 class="sh">📜 Quest</h4>${q ? `<div class="quest"><b>${esc(q.txt)}</b><div class="pbar"><i style="width:${Math.min(100, q.have / q.need * 100)}%"></i></div><small class="muted">${q.have}/${q.need} · reward ${costText({ ...q.rw, renown: undefined })} +${q.rw.renown}⭐</small><button class="btn ghost" style="margin-top:8px" data-a="${aj({ a: 'quest', op: 'abandon' })}">Abandon quest</button></div>` : actBtn({ a: 'quest', op: 'accept', poi: po.id }, '🙋 Ask the villagers for work', 'btn gold', false)}
+      <h4 class="sh">🤝 Trade <small class="muted">1⚡ · best at a village with your 🏪 market</small></h4>
+      <div class="row" style="gap:6px">${resSel('tg', 'wood')}<span style="flex:0">→</span>${resSel('tr', 'gold')}<select id="tn" style="flex:.6">${[5, 10, 20, 40].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div id="tpv" class="pvrow"></div><button class="btn full" id="tgo">Trade</button>
+      <h4 class="sh">🗣️ Rumors</h4>${news.length ? news.map((h) => `<div class="logline">${esc(h.m)}</div>`).join('') : '<p class="muted mini">All quiet in the realm.</p>'}`,
+      mount: (b) => {
+        const act = () => ({ a: 'trade', give: $('#tg', b).value, get: $('#tr', b).value, n: +$('#tn', b).value });
+        const upd = () => { const pr = preview(act()); $('#tpv', b).innerHTML = previewLine(pr); $('#tgo', b).disabled = !pr || !pr.ok; };
+        b.querySelectorAll('select').forEach((s) => s.onchange = upd); upd();
+        $('#tgo', b).onclick = async () => { const r2 = await doAct(act()); if (r2 && r2.ok && ex) ex.pop('🤝'); };
+      } };
+  },
+
+  place: (st, p) => {
+    const r = st.regions[p.pos]; const po = (r.po || []).find((x) => x.id === G.arg); if (!po) return { title: 'Place', html: '<p class="muted">Nothing here.</p>' };
+    const i = D.poiInfo(po); let body = '';
+    if (po.k === 'camp') { const gs = (po.g || []).map((g) => `${(D.CREATURES[g.k] || {}).e || '👾'}`).join(' '); body = `<p>${(po.g || []).length ? `Guards: <b>${gs}</b>` : 'The camp is empty. Raiders return later.'}</p>${actBtn({ a: 'raid', poi: po.id }, '⚔️ Raid the camp')}`; }
+    else if (po.k === 'cave') body = `<div class="pbar"><i style="width:${(po.d || 0) / 3 * 100}%"></i></div><p class="muted mini">Depth ${po.d || 0} of 3 — each level is harder, and pays better. Refills after a day.</p>${actBtn({ a: 'delve', poi: po.id }, '🕳️ Delve deeper')}`;
+    else if (po.k === 'ruin') body = `<p>${po.f ? `Plundered by <b>${esc(ownerName(st, po.f))}</b>.` : 'Untouched. The first to investigate keeps the spoils (and may find a relic).'}</p>${actBtn({ a: 'investigate', poi: po.id }, '🗿 Investigate the ruin')}`;
+    else if (po.k === 'stronghold') {
+      const c = r.st.find((s) => s.k === 'castle'); const lord = c && c.by && st.players[c.by]; const guards = r.mon.filter((m) => !m.by);
+      body = `<p>${lord ? `Held by <b style="color:${lord.color}">${esc(lord.name)}</b>${E.isAlly(st, lord.id, p.id) ? ' — your ally. Troops can muster here.' : '.'}` : 'A neutral fortress, held by ancient guardians.'} ${c ? `<small class="muted">${fmt(c.hp)} HP</small>` : ''}</p>${guards.length ? `<p>Guardians: ${guards.map((m) => (D.CREATURES[m.k] || {}).e || '👾').join(' ')}</p>` : ''}
+        ${c && !(c.by && E.isAlly(st, c.by, p.id)) ? actBtn({ a: 'attack', key: p.pos }, guards.length ? '⚔️ Fight the guardians' : '🏰 Lay siege to the castle', 'btn gold', false) : '<p class="muted mini">Claim it by defeating its guardians, then sieging the castle.</p>'}`;
+    }
+    return { title: `${i.e} ${esc(i.n)}`, html: `${banner(i.art, esc(i.n), esc(i.d))}${body}` };
+  },
+
+  journal: (st, p) => {
+    const q = p.quest; const passes = (st.passes || []).filter((x) => E.passKnown(st, p, x));
+    return { title: '📜 Journal', html: `<h4 class="sh" style="margin-top:0">Current quest</h4>${q ? `<div class="quest"><b>${esc(q.txt)}</b><div class="pbar"><i style="width:${Math.min(100, q.have / q.need * 100)}%"></i></div><small class="muted">${q.have}/${q.need}</small></div>` : '<p class="muted">No quest. Ask the villagers for work in any 🏘️ village.</p>'}
+      <h4 class="sh">Your legend</h4><div class="stats"><div><b>${p.renown || 0}</b><small>⭐ Renown</small></div><div><b>${p.kills || 0}</b><small>🗡️ Slain</small></div><div><b>${p.found || 0}</b><small>🔎 Secrets</small></div><div><b>${E.ownedKeys(st, p.id).length}</b><small>🏰 Territories</small></div></div>
+      <h4 class="sh">Hidden paths found</h4>${passes.length ? passes.map((x) => `<div class="logline">🕳️ <b>${esc(x.n)}</b>: ${x.a} ⇄ ${x.b}</div>`).join('') : '<p class="muted mini">None yet. Look for cracked rocks with a purple shimmer while exploring.</p>'}` };
+  },
+
+  chronicle: (st) => {
+    const ICON = { war: '⚔️', build: '🏗️', raze: '🔥', spell: '🔮', event: '☄️', discover: '🔎', ally: '🤝', crown: '👑', win: '🏆', join: '🚪', forge: '✨', decree: '📜', info: '🌍' };
+    let era = null; let html = '';
+    for (const h of st.hist.slice().reverse()) { if (h.era !== era) { era = h.era; html += `<h4 class="sh">Era ${era}</h4>`; } html += `<div class="logline" ${h.key ? `data-key="${h.key}"` : ''}>${ICON[h.k] || '•'} ${esc(h.m)}</div>`; }
+    return { title: '📖 Chronicle of the realm', tall: true, html: `<p class="muted mini" style="margin-top:0">Everything that permanently changed the world. Tap an entry to see where on the map.</p>${html || '<p class="muted">The story has just begun.</p>'}`,
+      mount: (b) => b.querySelectorAll('[data-key]').forEach((x) => x.onclick = () => { closeSheet(); if (G.view === 'explore') leaveExplore(); select(x.dataset.key); }) };
+  },
+
+  profile: (st, p) => {
+    const R = raceOf(p); const a = E.armyTotals(st, p);
+    return { title: `${R.e} ${esc(p.name)}`, tall: true, html: `<div class="profile"><div class="pic" style="background-image:url(${assetUrl('races/' + R.img)})"></div><div><h3 style="margin:0">${esc(R.n)}</h3><p class="muted mini" style="margin:2px 0">${esc(R.role)}</p><p class="mini">${esc(R.d)}</p></div></div>
+      <ul class="perks">${R.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="stats"><div><b>${E.powerOf(st, p)}</b><small>⚔️ Power</small></div><div><b>${p.renown || 0}</b><small>⭐ Renown</small></div><div><b>${p.kills || 0}</b><small>🗡️ Slain</small></div><div><b>${p.wins || 0}</b><small>🏆 Crowns</small></div></div>
+      <h4 class="sh">Army</h4><div class="tags">${Object.entries(p.army).map(([t, n]) => { const u = E.unitDef(st, t) || {}; return `<span class="tag">${u.e || '?'} ${esc(u.n || t)} ×${n}</span>`; }).join('')}</div>
+      <p class="muted mini">Income per hour: ${costText(E.incomePerHour(st, p.id)) || 'none yet — build ⛏️ mines, 🚜 farms and 🪓 sawmills.'}</p>` };
+  },
+
+  energy: (st, p) => {
+    const now = store.now(); const ap = E.apOf(p, now);
+    return { title: '⚡ Energy', html: `<p style="margin-top:0">You have <b>${fmt(ap)}</b> of ${E.capOf(p)} energy. Almost everything you do costs a little — and the price is always shown <b>before</b> you commit.</p>
+      <div class="grid2"><button class="card-btn ${p.mode === 'quick' ? 'sel' : ''}" data-a="${aj({ a: 'mode', mode: 'quick' })}"><span class="big">⚡</span><b>Quick play</b><small class="muted">1 energy every 6 min (max ${D.CONF.QUICK_CAP}). Perfect for 5-minute check-ins.</small></button>
+      <button class="card-btn ${p.mode === 'saga' ? 'sel' : ''}" data-a="${aj({ a: 'mode', mode: 'saga' })}"><span class="big">🏰</span><b>Weekend saga</b><small class="muted">Fast refill while you’re actively playing (max ${D.CONF.SAGA_CAP}). For long sessions.</small></button></div>
+      <p class="muted mini">You can switch any time — same character, same world. Energy keeps refilling while you’re away.</p>
+      <h4 class="sh">Typical prices</h4><div class="logline">🧭 Travel 1–3 · 🌲 Harvest 1 · 🕳️ Cave 3 · ⚔️ Fight 2 · 🏗️ Build 3 · 🔮 Spell 2</div>` };
+  },
+
+  realms: () => ({ title: '🔄 My realms', html: '<div id="rl" class="list"><small class="muted">Loading…</small></div><button class="btn ghost full" style="margin-top:10px" id="rlHome">🏠 Back to lobby</button>', mount: (b) => {
+    $('#rlHome', b).onclick = () => { location.hash = '#/'; };
+    store.listMine((arr) => { const el = $('#rl'); if (!el) return; el.innerHTML = arr.map((c) => `<div class="camp ${c.cid === G.cid ? 'cur' : ''}" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl('races/' + ((D.RACES[c.race] || D.RACES.human).img))})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · ${esc(c.code || '')}</small></div><span>${c.cid === G.cid ? '●' : '▶'}</span></div>`).join(''); el.querySelectorAll('.camp').forEach((n) => n.onclick = () => { closeSheet(); location.hash = '#/c/' + encodeURIComponent(n.dataset.cid); }); });
+  } }),
+
+  digest: (st, p) => {
+    const dg = E.digestFor(st, store.uid);
+    return { title: '🌅 While you were away…', html: `<div>${dg.map((l) => `<div class="logline ${l.k === 'raze' ? 'bad' : ''}">${esc(l.m)}</div>`).join('') || '<p class="muted">Quiet times.</p>'}</div><button class="btn gold full" style="margin-top:12px" data-close>Continue</button>` };
+  },
+
+  menu: (st, p) => ({ title: esc(st.name), tall: true, html: `<div class="card" style="margin-top:0"><b>Invite friends</b><p class="muted" style="margin:4px 0">Code <b style="font-size:22px;letter-spacing:.2em;color:var(--gold)">${esc(st.set.code || '—')}</b></p><div class="row"><button class="btn ghost" id="mCopy">📋 Copy invite link</button><button class="btn ghost" id="mShare">📤 Share</button></div>
+      ${st.set.host === store.uid ? `<button class="btn ghost full" style="margin-top:8px" data-a="${aj({ a: 'lock', on: !st.set.locked })}">${st.set.locked ? '🔓 Open realm to new heroes' : '🔒 Close realm to new heroes'}</button>` : ''}</div>
+    <div class="card"><b>Goal</b><p class="muted" style="font-size:14px;margin:4px 0">${D.VICTORY[st.set.win] ? D.VICTORY[st.set.win].e + ' <b>' + D.VICTORY[st.set.win].n + '</b> — ' + esc(D.VICTORY[st.set.win].d) : ''}${st.set.win === 'race' && st.set.coronationMs ? ` Hold ${D.GOAL} for ${clock(st.set.coronationMs)} to be crowned.` : ''}${st.set.goal && st.set.win !== 'race' && st.set.win !== 'sandbox' ? ` Target: <b>${st.set.goal}</b>.` : ''}</p>
+      ${st.legends.length ? '<b>🏆 Legends</b>' + st.legends.slice().reverse().map((l) => `<div class="logline">Era ${l.era}: <b style="color:${l.color}">${esc(l.name)}</b> ${(D.RACES[l.race] || {}).e || ''}</div>`).join('') : ''}</div>
+    <div class="card"><b>The rules of the world</b><p class="muted" style="font-size:14px;margin:4px 0">You can try almost anything. Each action must be <b>possible</b> (terrain, ownership), <b>in reach</b> (your key or a neighbor; close enough to touch), and <b>affordable</b> (⚡ + resources). Buttons show the exact cost first, and say why when something isn’t allowed.</p></div>
+    <div class="grid" style="margin-top:6px"><button class="card-btn" data-go="energy"><span class="big">⚡</span><b>Energy & modes</b></button><button class="card-btn" data-go="chronicle"><span class="big">📖</span><b>Chronicle</b></button><button class="card-btn" data-go="realms"><span class="big">🔄</span><b>My realms</b></button><button class="card-btn" data-go="text"><span class="big">⌨️</span><b>Text play</b></button></div>
+    <div class="row" style="margin-top:10px"><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="manual.html" target="_blank">📖 Manual</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/">🏠 Lobby</a></div>`,
     mount: (b) => {
       const link = location.href.split('#')[0] + '#/c/' + encodeURIComponent(G.cid);
       $('#mCopy', b).onclick = async () => { try { await navigator.clipboard.writeText(`Join my Zeetapee realm! Code ${st.set.code}\n${link}`); toast('Invite copied ✔', 'good'); } catch { toast(link); } };
       $('#mShare', b).onclick = async () => { if (navigator.share) try { await navigator.share({ title: 'Zeetapee: The Last Key', text: `Join my realm — code ${st.set.code}`, url: link }); } catch { /* cancelled */ } else $('#mCopy', b).click(); };
+      b.querySelectorAll('[data-go]').forEach((x) => x.onclick = () => showSheet(x.dataset.go));
     } }),
 };
+
+/* ---------------- first-run guide ---------------- */
+function guideSheet() {
+  const goal = G && G.st ? G.st.set.win : 'race';
+  const slides = [
+    ['🗺️', 'Two layers, one world', 'The <b>map</b> is where you choose where to go. Tap <b>🌲 Explore</b> to walk around <i>inside</i> a territory — find villages, caves, ruins, monsters and secret paths.'],
+    ['🎯', 'Your goal', goal === 'race' ? `Be first to the <b>Last Key (${D.GOAL})</b> and hold it. The line at the top of the screen always tells you the next thing to do.` : goal === 'conquest' ? 'Rule enough territories. Claim land with a 🚩 banner or build a castle. The top line tracks your progress.' : goal === 'renown' ? 'Earn ⭐ renown by exploring, fighting and building. The top line tracks your progress.' : 'No ending — build, explore and reshape the world with friends.'],
+    ['🧭', 'Travel', 'Tap <b>Travel</b> and pick a direction. Each step costs a little ⚡ energy; mountains and swamps cost more. You can also tap any key on the map.'],
+    ['🕹️', 'Explore', 'Drag the stick to walk, drag the screen to look around. Walk up to something and the <b>big button</b> does the right thing: chop, mine, talk, fight, build. Walk to a glowing archway to cross into the next territory.'],
+    ['⚖️', 'Everything follows the same rules', 'You can try almost anything. If it’s <b>possible</b>, <b>in reach</b> and <b>affordable</b>, it works — and every button shows its cost <i>before</i> you press it. Your changes (castles, bridges, floods, dragons) stay for everyone, forever.'],
+  ];
+  let i = 0;
+  const html = () => `<div class="guide"><div class="gi">${slides[i][0]}</div><h3>${slides[i][1]}</h3><p>${slides[i][2]}</p><div class="dots">${slides.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="row"><button class="btn ghost" id="gp" ${i === 0 ? 'disabled' : ''}>Back</button><button class="btn gold" id="gn">${i === slides.length - 1 ? 'Let’s play!' : 'Next'}</button></div></div>`;
+  const draw = () => { const el = openSheet('How to play', html(), { onMount: (b) => { $('#gp', b).onclick = () => { i--; draw(); }; $('#gn', b).onclick = () => { if (i === slides.length - 1) { setGuide(); closeSheet(); } else { i++; draw(); } }; } }); if (G) G.sheetId = 'guide'; return el; };
+  draw();
+}
 
 function refreshChat(root) {
   const b = root || $('#cbody'); const host = (root ? $('#cbody', root) : b); if (!host) return;
@@ -474,3 +748,4 @@ function refreshChat(root) {
   box.innerHTML = G.chat.map((m) => `<div class="msg ${m.u === store.uid ? 'me' : ''}"><b>${esc(m.n)}</b>${esc(m.x)}</div>`).join('') || '<p class="muted">Be the first to speak.</p>';
   box.scrollTop = box.scrollHeight;
 }
+

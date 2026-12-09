@@ -43,10 +43,13 @@ Create a campaign → ☰ menu → **Copy invite link** (or share the 5-letter c
 | Rules engine (pure JS, no DOM) | `js/engine.js` | Movement, combat, building, summoning, forging, alliances, coronation, text-command parser, sandbox AI. Runs in the browser **and** in Firebase transactions, so every action is applied atomically. |
 | Game data / balance | `js/data.js` | **Tune the game here**: costs, stats, terrains, spells, AP rates (`CONF`). |
 | Storage / multiplayer | `js/store.js` | `FirebaseStore` (real-time) and `LocalStore` (sandbox) share one interface. |
-| 3D world | `js/world3d.js` | Procedural low-poly Three.js scene (keycap tiles, terrain, structures, dragons, giants…), effects, camera. |
+| Strategic 3D map | `js/world3d.js` | Layer 1: terrain tiles for each key, structures, dragons, hidden-pass arcs, hero pawns. |
+| Explorable territory | `js/explore3d.js`, `js/local.js` | Layer 2: deterministic walkable terrain per key (villages, caves, camps, ruins, harvest nodes). Only *changes* are stored in the campaign. |
+| Models | `js/models.js` | Shared procedural models incl. 8 race heroes (`bHero`). |
+| Hero select | `js/hero.js` | “Choose Your Hero” screen. Art in `assets/races/` and `assets/places/` — replace files, keep names. |
 | UI | `js/app.js`, `css/style.css` | Lobby, HUD, action sheets, forge, chat, text console. Mobile-first. |
 | Manual | `manual.html` | Player-facing rules + the SMS emoji language. Tables auto-generate from `data.js`. |
-| Tests | `tests/engine.test.mjs` | `node tests/engine.test.mjs` |
+| Tests | `tests/*.mjs` | `node tests/engine.test.mjs && node tests/scenarios.test.mjs` |
 
 **Quick vs Saga** share one action-point pool per hero: Quick trickles 1 ⚡ / 6 min (cap 15); Saga regenerates 1 ⚡ / 20 s while you are actively playing (cap 120). Flip the toggle any time — same hero, same world. Passive income from your buildings accrues for up to 24 h.
 
@@ -56,7 +59,7 @@ Create a campaign → ☰ menu → **Copy invite link** (or share the 5-letter c
 
 ## Upgrading the graphics later
 
-Everything visible is generated in `js/world3d.js` (`bStruct`, `bCreature`, `bPawn`, `decor`). To use real art:
+Everything visible is generated in `js/models.js` and `js/world3d.js` (`bStruct`, `bCreature`, `bHero`, `decor`). To use real art:
 
 * Load `.glb` models with `GLTFLoader` (copy it from `three/examples/jsm/loaders` into `vendor/`) and return the loaded scene from the matching builder function — nothing else needs to change.
 * Put textures/posters in `assets/` (the lobby already uses `assets/hero1.jpg` and `assets/hero2.jpg` — your two key-art posters).
@@ -68,6 +71,9 @@ Everything visible is generated in `js/world3d.js` (`bStruct`, `bCreature`, `bPa
 * Each campaign stores its whole state as one JSON string (< 600 KB cap in the rules) — plenty for dozens of players and hundreds of structures.
 * Anonymous accounts live in the browser; clearing site data loses the hero unless the player used **Save account (Google)**.
 * The 3D view uses WebGL; any phone from the last ~6 years is fine.
+
+* Other players’ positions inside a territory are last-known, not live-streamed.
+* The dragonborn and halfling hero art are upscaled crops; swap in better images at the same filenames.
 
 ## Roadmap ideas
 Push notifications ("Ana ambushed you at S!"), spectator mode, guild castles, seasonal world events, AI-generated lore for forged legends, shared 3D sculpting of terrain heights, sound design.

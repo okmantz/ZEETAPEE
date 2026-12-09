@@ -4,7 +4,7 @@
 // Both expose the exact same methods, so the UI never cares which one it talks to.
 
 import * as E from './engine.js';
-import { PLAYER_COLORS } from './data.js';
+import { PLAYER_COLORS, BOT_NAMES } from './data.js';
 
 const FB_VER = '10.14.1';
 const rid = (n = 5) => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -17,6 +17,11 @@ export async function createStore() {
   const store = configured ? new FirebaseStore(cfg) : new LocalStore();
   await store.init();
   return store;
+}
+
+const BOT_RACES = ['orc', 'drow', 'dwarf', 'tiefling'];
+function addBots(st, n, now) {
+  for (let i = 0; i < n; i++) E.addPlayer(st, 'bot-' + rid(4), BOT_NAMES[i % BOT_NAMES.length], PLAYER_COLORS[(i + 1) % PLAYER_COLORS.length], now, { bot: true, race: BOT_RACES[i % BOT_RACES.length] });
 }
 
 /* ======================= Firebase ======================= */
@@ -68,15 +73,16 @@ class FirebaseStore {
     let code = rid(5);
     for (let i = 0; i < 5; i++) { if (!(await get(ref(this.db, `codes/${code}`))).exists()) break; code = rid(5); }
     const now = this.now();
-    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, now });
-    st.set.max = o.max || 8; st.set.code = code;
-    E.addPlayer(st, this.uid, o.player.name, o.player.color, now);
+    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
+    st.set.max = o.mode === 'solo' ? 1 + (o.bots || 0) : (o.max || 8); st.set.code = code;
+    E.addPlayer(st, this.uid, o.player.name, o.player.color, now, { race: o.player.race });
+    addBots(st, o.bots || 0, now);
     const u = {};
     u[`campaigns/${cid}/meta`] = { name: st.name, code, owner: this.uid, created: now };
     u[`campaigns/${cid}/members/${this.uid}`] = { name: o.player.name, t: now };
     u[`campaigns/${cid}/state`] = JSON.stringify(st);
     u[`codes/${code}`] = cid;
-    u[`users/${this.uid}/camps/${cid}`] = { name: st.name, code, t: now };
+    u[`users/${this.uid}/camps/${cid}`] = { name: st.name, code, t: now, race: o.player.race, mode: st.set.mode };
     await update(ref(this.db), u);
     return cid;
   }
@@ -99,14 +105,16 @@ class FirebaseStore {
     await runTransaction(ref(this.db, `campaigns/${cid}/state`), (cur) => {
       if (cur === null) return cur;
       const st = JSON.parse(cur);
+      E.ensureState(st, this.now());
       if (!st.players[this.uid]) {
-        if (Object.keys(st.players).length >= (st.set.max || 8)) { err = 'This realm is full.'; return; }
-        E.addPlayer(st, this.uid, player.name, player.color, this.now());
+        if (st.set.locked) { err = 'The founder has closed this realm to new heroes.'; return; }
+        if (Object.values(st.players).filter((p) => !p.bot).length >= (st.set.max || 8)) { err = 'This realm is full.'; return; }
+        E.addPlayer(st, this.uid, player.name, player.color, this.now(), { race: player.race });
       }
       return JSON.stringify(st);
     });
     if (err) throw new Error(err);
-    await set(ref(this.db, `users/${this.uid}/camps/${cid}`), { name: meta.val().name, code: meta.val().code, t: this.now() });
+    await set(ref(this.db, `users/${this.uid}/camps/${cid}`), { name: meta.val().name, code: meta.val().code, t: this.now(), race: player.race });
   }
 
   subscribe(cid, h) {
@@ -131,12 +139,14 @@ class FirebaseStore {
         const r = E.applyAction(st, this.uid, action, now);
         result = r;
         if (!r.ok) return; // abort
+        if (!['tick', 'mode', 'pos', 'seen', 'lock'].includes(action.a)) E.runBots(st, now, 2);
         return JSON.stringify(st);
       });
     } catch (e) { return { ok: false, error: 'Connection problem: ' + e.message }; }
     return result;
   }
 
+  async forget(cid) { const { ref, remove } = this.fb; await remove(ref(this.db, `users/${this.uid}/camps/${cid}`)); }
   async sendChat(cid, text) {
     const { ref, push, serverTimestamp } = this.fb;
     await push(ref(this.db, `campaigns/${cid}/chat`), { u: this.uid, n: this.name, x: String(text).slice(0, 280), t: serverTimestamp() });
@@ -169,15 +179,12 @@ class LocalStore {
   }
   async createCampaign(o) {
     const cid = 'local-' + rid(6), code = rid(5), now = this.now();
-    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, now });
-    st.set.max = o.max || 8; st.set.code = code;
-    E.addPlayer(st, this.uid, o.player.name, o.player.color, now);
-    if (o.bots !== false) {
-      const bid = 'bot-' + rid(4);
-      E.addPlayer(st, bid, 'Rival Warlock', PLAYER_COLORS[1], now, { bot: true });
-    }
+    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
+    st.set.max = o.mode === 'solo' ? 1 + (o.bots || 0) : (o.max || 8); st.set.code = code;
+    E.addPlayer(st, this.uid, o.player.name, o.player.color, now, { race: o.player.race });
+    addBots(st, o.bots === undefined ? 1 : o.bots, now);
     this._save(cid, { st, chat: [] });
-    const idx = this._idx(); idx[cid] = { name: st.name, code, t: now }; localStorage.setItem('zp:camps', JSON.stringify(idx));
+    const idx = this._idx(); idx[cid] = { name: st.name, code, t: now, race: o.player.race, mode: st.set.mode }; localStorage.setItem('zp:camps', JSON.stringify(idx));
     return cid;
   }
   async getMeta(cid) { const r = this._load(cid); return r ? { name: r.st.name, code: r.st.set.code } : null; }
@@ -189,9 +196,13 @@ class LocalStore {
   }
   async join(cid, player) {
     const rec = this._load(cid); if (!rec) throw new Error('Campaign not found.');
-    if (!rec.st.players[this.uid]) E.addPlayer(rec.st, this.uid, player.name, player.color, this.now());
+    E.ensureState(rec.st, this.now());
+    if (!rec.st.players[this.uid]) {
+      if (rec.st.set.locked) throw new Error('The founder has closed this realm to new heroes.');
+      E.addPlayer(rec.st, this.uid, player.name, player.color, this.now(), { race: player.race });
+    }
     this._save(cid, rec);
-    const idx = this._idx(); idx[cid] = { name: rec.st.name, code: rec.st.set.code, t: this.now() }; localStorage.setItem('zp:camps', JSON.stringify(idx));
+    const idx = this._idx(); idx[cid] = { name: rec.st.name, code: rec.st.set.code, t: this.now(), race: player.race }; localStorage.setItem('zp:camps', JSON.stringify(idx));
   }
   subscribe(cid, h) {
     let lastS = '', lastC = '';
@@ -208,12 +219,11 @@ class LocalStore {
     const rec = this._load(cid); if (!rec) return { ok: false, error: 'Campaign missing.' };
     const now = this.now();
     const r = E.applyAction(rec.st, this.uid, action, now);
-    if (r.ok && action.a !== 'tick' && action.a !== 'mode') {
-      for (const p of Object.values(rec.st.players)) if (p.bot) E.botPlay(rec.st, p.id, now, 2);
-    }
-    this._save(cid, rec);
+    if (r.ok && !['tick', 'mode', 'pos', 'seen', 'lock'].includes(action.a)) E.runBots(rec.st, now, 2);
+    if (r.ok) this._save(cid, rec);
     return r;
   }
+  async forget(cid) { const idx = this._idx(); delete idx[cid]; localStorage.setItem('zp:camps', JSON.stringify(idx)); this.listeners.forEach((f) => f()); }
   async sendChat(cid, text) {
     const rec = this._load(cid); if (!rec) return;
     rec.chat.push({ u: this.uid, n: this.name, x: String(text).slice(0, 280), t: this.now() });
