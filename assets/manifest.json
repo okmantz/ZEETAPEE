@@ -1,0 +1,1130 @@
+{
+ "-aFj7FRI-vLHrdZB6-ShP71_xLqyp6Wn8ptWXoK6tQvrHFkbfvdIh01TSKT0t3i1kxBG6gUU6RWwyebmxKPYRHkUWlR-odVbN_XeceioScug9VQf-ZOLtm1myHUanJw7z0A1a-dwNx0HlqS319zzwwckXJ2p-brVSckaqwsVb_mDMSmZIW3z8fUJn2vJk3CH.jpeg": {
+  "file": "scenes/valley-village.webp",
+  "category": "scenes",
+  "name": "valley-village",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Lantern-lit village in a mountain valley"
+ },
+ "21WF37puZU6AjwBPFiYQCdugQeExrZcQcnKLh0u2hmo.png": {
+  "file": "npc/orc-warrior.webp",
+  "category": "npc",
+  "name": "orc-warrior",
+  "size": [
+   563,
+   733
+  ],
+  "about": "Orc warrior"
+ },
+ "2w7s23Pf60eBTipp_3SWvtTQ9R-uyR_Yqq93YL6NNE8Efi8h-lczMgI7ncTmSNkP0x8aJNBSty9x64Tx0poXKIf33BVUGOmBIUyAqyMqsgf9fE-PO-NNDI7JTEYgOsp1Z5ufMH0Xb3WCSZIpFvW68ZdOU4yC7t9wMytPSpoHyCzg-vAdgggD2xQ-s0-xzAin.jpeg": {
+  "file": "scenes/haunted-swamp.webp",
+  "category": "scenes",
+  "name": "haunted-swamp",
+  "size": [
+   1280,
+   720
+  ],
+  "about": "Haunted teal swamp"
+ },
+ "3MUiEIHzB6DCj8NIE4WaPJCKM87iaeC0e1z35LZWH8A.png": {
+  "file": "textures/dirt.webp",
+  "category": "textures",
+  "name": "dirt",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable dirt"
+ },
+ "3crvqs9DaVoTQt5HvJuPuqEoeuTYlFPTDx4R5294gfk.png": {
+  "file": "props/crystal-tree.webp",
+  "category": "props",
+  "name": "crystal-tree",
+  "size": [
+   646,
+   741
+  ],
+  "about": "Teal blossom tree"
+ },
+ "6JVnIBh-Lv63lV6jitI-dytha6GZ_aCNcMbg2uKyXHs.png": {
+  "file": "props/stone-bridge.webp",
+  "category": "props",
+  "name": "stone-bridge",
+  "size": [
+   720,
+   335
+  ],
+  "about": "Stone arch bridge"
+ },
+ "6XJscXmL66tcbNzihHHd5gkuZNNil1xIMfnL-0INgi8.png": {
+  "file": "props/pitcher-plants.webp",
+  "category": "props",
+  "name": "pitcher-plants",
+  "size": [
+   625,
+   713
+  ],
+  "about": "Carnivorous plants"
+ },
+ "6_Og6q6HphXNDdwJE3weLBwB5dyDn-Gy54yDVIit5Ww.png": {
+  "file": "props/crystal-cluster.webp",
+  "category": "props",
+  "name": "crystal-cluster",
+  "size": [
+   720,
+   636
+  ],
+  "about": "Purple and teal crystals"
+ },
+ "74d_Uud_w84fAYBla0JMBuwL1320v_kGH_d_FAlxWaI.png": {
+  "file": "creatures/dragon.webp",
+  "category": "creatures",
+  "name": "dragon",
+  "size": [
+   720,
+   592
+  ],
+  "about": "Bronze dragon"
+ },
+ "7_5NlC4PNYoHqQ8V3SGASRhYdPYur4ENfy5WBA1jTrZO6Q4q0aVieoF17W3s19pwJXh-m7AHlcOB8-SKinMXdJyXoAsaVO2ItkZ3i7KOnzrHKZuVr7EgI80sW1jlrSMtAn3Zfr0mCSjH2XojodQpQna0FUFUaGYeDqPyEWfRiREXm8hvOaBjtS5_8cseenHZ.jpeg": {
+  "file": "scenes/snow-peaks.webp",
+  "category": "scenes",
+  "name": "snow-peaks",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Snow-capped mountain valley"
+ },
+ "7_U0Wud0zBXAKknHocc4yq6IebgIYrUIDdZqi9xGugs.png": {
+  "file": "props/berry-bush.webp",
+  "category": "props",
+  "name": "berry-bush",
+  "size": [
+   720,
+   607
+  ],
+  "about": "Berry bush"
+ },
+ "8Lr9pM3L9crWDoIlAQzTvdv9FwLOX_g35lAkD9STFOo.png": {
+  "file": "vfx/arcane-ring.webp",
+  "category": "vfx",
+  "name": "arcane-ring",
+  "size": [
+   706,
+   638
+  ],
+  "about": "Gold and blue arcane ring"
+ },
+ "8bB1Qy_iplV_okfk4N935HLkHIom2e-xJ4AxSWmMC7e3ZGiAMcU3T5o-4_wKNO3kwNAOkfcun49u8PWkyJW3g28brxXlMVT7PdpI9hODYcjYl0gZ-Vafx3GKnErBqtbmiWtpFPXCFGUZlffYEAwwzURPCQdJ_qBYZPUjI_PjvnDa2-Zs-P9kGmsMB8lM8bpu.jpeg": {
+  "file": "scenes/cliff-city.webp",
+  "category": "scenes",
+  "name": "cliff-city",
+  "size": [
+   1024,
+   681
+  ],
+  "about": "Sunlit city of spires on a cliff"
+ },
+ "9dCtBY5vXa-Y4e21cuO7NpIpJk4x5ST-s0SVrgdCP0Y.png": {
+  "file": "textures/rock.webp",
+  "category": "textures",
+  "name": "rock",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable grey rock"
+ },
+ "9zm_jrDyP2yc7LSr4M3gNKu_e8nuDFI61v9FXQZv6_M.png": {
+  "file": "props/castle.webp",
+  "category": "props",
+  "name": "castle",
+  "size": [
+   720,
+   533
+  ],
+  "about": "Large stone castle"
+ },
+ "A3FpmGmmd0KJmovCs6PJDGAdDrpjPEKmxjVrR5DO0ww.png": {
+  "file": "npc/tiefling-warlord.webp",
+  "category": "npc",
+  "name": "tiefling-warlord",
+  "size": [
+   720,
+   704
+  ],
+  "about": "Horned warlord"
+ },
+ "ADF0areVl31qStUmPh3onbbuI3_DOg5VHcZcjRqzag0.png": {
+  "file": "vfx/fireball.webp",
+  "category": "vfx",
+  "name": "fireball",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Fireball"
+ },
+ "AUzJ7JV6u-uJptjDwrztbEDO8Rh4prSuJQQZi95iAeo.png": {
+  "file": "vfx/void-tendrils.webp",
+  "category": "vfx",
+  "name": "void-tendrils",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Purple void tendrils"
+ },
+ "AXlw7w0W9cT8N3LHP7ESVNJtabzeqtCq57eT4LobqAc.png": {
+  "file": "npc/fairy-moth.webp",
+  "category": "npc",
+  "name": "fairy-moth",
+  "size": [
+   693,
+   695
+  ],
+  "about": "Butterfly-winged fairy"
+ },
+ "AfCDFDZ9R1qgBwUBFlFK-QEDqogrNIfcGjeom0gE9VY.png": {
+  "file": "npc/shadow-walker.webp",
+  "category": "npc",
+  "name": "shadow-walker",
+  "size": [
+   539,
+   751
+  ],
+  "about": "Shadow wanderer"
+ },
+ "BS1NZ4kHbgUIe0j7tRF-DTRaFYifgepXBxiFPIgn5Ss.png": {
+  "file": "creatures/spirit-steed.webp",
+  "category": "creatures",
+  "name": "spirit-steed",
+  "size": [
+   720,
+   598
+  ],
+  "about": "Flame-maned spirit steed"
+ },
+ "C1fGPgQqkfAm5YBWuLu9IXti3v4QemTT65nXRtXV4N0.png": {
+  "file": "props/knight-helm.webp",
+  "category": "props",
+  "name": "knight-helm",
+  "size": [
+   397,
+   734
+  ],
+  "about": "Knight helm"
+ },
+ "CnQmsn3FKCT6sWxCQFnJJsVDh5heFJ3C8niUVTOXQG0.png": {
+  "file": "textures/planks.webp",
+  "category": "textures",
+  "name": "planks",
+  "size": [
+   512,
+   279
+  ],
+  "about": "Tileable wood planks"
+ },
+ "CrWxwKDolKUkPaRn9vafWVH6MtkD9zAbtPVbHI7wqX4WZBSCHNGQQ_ycqDu3VRcQXDWf7vRnsW4E0QYMqJtB7n_f9uMk6VgvxC2JL377F5akyRdSnXnaybEP2nxp--gsH-BpQvjjjKbnAJtsow8Tz69QGYkyLD-kvyt_PhKtsSK7KWfUje1GiavWMhqJf1FY.jpeg": {
+  "file": "props/village-set.webp",
+  "category": "props",
+  "name": "village-set",
+  "size": [
+   720,
+   325
+  ],
+  "about": "Village buildings sheet"
+ },
+ "DQRm1IndClw8Cu3Gh9xE-6wHiDpHQ8zK06b6wY1k7pc.png": {
+  "file": "props/gatehouse.webp",
+  "category": "props",
+  "name": "gatehouse",
+  "size": [
+   720,
+   465
+  ],
+  "about": "Castle gatehouse"
+ },
+ "EbTLJxwzp25XNj4ZIAKYIp0PQir0TFnyY_U7yrb8lex4Hg0W4cBd1QLCrV3EEHhtYZ8zuVNy0E2gMIFvwU1WcoQR8F5lo0wxvco01YnQ1UmnoCofl5VxykATzaBNN48ujlCm02Q-x1bTyXisa_A2kz8XB-Genz8olJKLQaXvfJ4H-O1JU2co2moDPO3fa4J2.jpeg": {
+  "file": "scenes/floating-islands.webp",
+  "category": "scenes",
+  "name": "floating-islands",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Floating snowy islands"
+ },
+ "Er5KKyPOEDCiUf8WJeAxTZY39vs7yWYYgK0L-eXi46w.png": {
+  "file": "props/rock-arch.webp",
+  "category": "props",
+  "name": "rock-arch",
+  "size": [
+   720,
+   535
+  ],
+  "about": "Rock arch / cave mouth"
+ },
+ "Fq_fkeymLSg5j9lmaPepPzjXgOFW4iU75pbPMZi4EY8.png": {
+  "file": "props/sword.webp",
+  "category": "props",
+  "name": "sword",
+  "size": [
+   209,
+   746
+  ],
+  "about": "Ornate sword"
+ },
+ "I3P00X4t1LFt9GkS0F6RUPL85oJ6gxxdmmHAIAcjgpc.png": {
+  "file": "creatures/troll.webp",
+  "category": "creatures",
+  "name": "troll",
+  "size": [
+   720,
+   650
+  ],
+  "about": "Troll"
+ },
+ "KdO2NXCNewFyodCgj4jgCe02LFgqnFEULF0AZ4s5mLo.png": {
+  "file": "vfx/portal.webp",
+  "category": "vfx",
+  "name": "portal",
+  "size": [
+   720,
+   552
+  ],
+  "about": "Galaxy portal"
+ },
+ "L79sMQRsPFSb5jPjigPKqqbKxedYXF91TQazbFhfyow.png": {
+  "file": "props/shrine.webp",
+  "category": "props",
+  "name": "shrine",
+  "size": [
+   420,
+   744
+  ],
+  "about": "Golden shrine statue"
+ },
+ "LwaHiW9tUY1qeVBy0-8s6MKGs1moqUugERfm46S4SVM.png": {
+  "file": "props/cottage.webp",
+  "category": "props",
+  "name": "cottage",
+  "size": [
+   720,
+   432
+  ],
+  "about": "Thatched cottage"
+ },
+ "MAP 1.png": {
+  "file": "maps/continent.webp",
+  "category": "maps",
+  "name": "continent",
+  "size": [
+   2752,
+   1536
+  ],
+  "about": "The original landscape - painted continent"
+ },
+ "Map 2.png": {
+  "file": "maps/celestial.webp",
+  "category": "maps",
+  "name": "celestial",
+  "size": [
+   1536,
+   1024
+  ],
+  "about": "The original landscape - floating realms"
+ },
+ "NSYgaC-90Y3QdVvZmv7egvXGZXycbLKRJcHrJtglY04.png": {
+  "file": "props/temple.webp",
+  "category": "props",
+  "name": "temple",
+  "size": [
+   720,
+   422
+  ],
+  "about": "Classical temple"
+ },
+ "O8Dm7d_zON-3LOV8we1GtRAOpBJBxItcYqTovRqGvjg.png": {
+  "file": "props/glow-flowers.webp",
+  "category": "props",
+  "name": "glow-flowers",
+  "size": [
+   578,
+   705
+  ],
+  "about": "Glowing blue flowers"
+ },
+ "O9foSamYpPkUqcsnnHbhqauhV3MvBv19HoY65fapQs8.png": {
+  "file": "npc/dragonborn-knight.webp",
+  "category": "npc",
+  "name": "dragonborn-knight",
+  "size": [
+   720,
+   607
+  ],
+  "about": "Dragonborn knight"
+ },
+ "PExtEh14TIS7herQAwDsncWghqSChUL3PIhbyR1aexI.png": {
+  "file": "props/dead-roots.webp",
+  "category": "props",
+  "name": "dead-roots",
+  "size": [
+   720,
+   544
+  ],
+  "about": "Tangled roots"
+ },
+ "PnvIHbKTArtFQvDOG6Sdv2n_tacUIfkqwLaiw_Nloc8.png": {
+  "file": "props/log.webp",
+  "category": "props",
+  "name": "log",
+  "size": [
+   720,
+   451
+  ],
+  "about": "Fallen log"
+ },
+ "Q-917KH8KLm01OM9qc3AWIS9MMD3EceNJRBgIYUX5dA.png": {
+  "file": "npc/dwarf-smith.webp",
+  "category": "npc",
+  "name": "dwarf-smith",
+  "size": [
+   720,
+   682
+  ],
+  "about": "Dwarf"
+ },
+ "QNAJVxpZhGt7DcHc0BPCtZEUTCGc6MBjb93BqcrT4cg.png": {
+  "file": "npc/mermaid.webp",
+  "category": "npc",
+  "name": "mermaid",
+  "size": [
+   720,
+   675
+  ],
+  "about": "Mermaid"
+ },
+ "RAtS2ZQJakXlC5jaikShAtYC9r930Xvkq2HVluE51dZcz2Pny2T69pWjo6KshfwgmzZcti6ijf-tTMaHw0l6RyzoyLAOvaiH7rFthx53kUsSBzTAG0KhkQEd5G-n7kKl4PH6DKg8eIuddNZSoWX8EepxYDKh7DoXNf-GHEIkKfhB5WEVP7NXKRw91JcVKpvK.jpeg": {
+  "file": "scenes/crystal-cavern.webp",
+  "category": "scenes",
+  "name": "crystal-cavern",
+  "size": [
+   1600,
+   898
+  ],
+  "about": "Glowing crystal cavern"
+ },
+ "Rugfos7HofpGI5a49ups2ghHwAxGxPD1e0O2HJb3Ypo.png": {
+  "file": "textures/cobble.webp",
+  "category": "textures",
+  "name": "cobble",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable cobblestone"
+ },
+ "S2tyWmcdEWt8RiOo1wyUa7yganag6kNMtMkKSHHLio1qn5ywSASHY6DkeK1kJqGhR8XgcVjLfpim5znrJJuhew2l9iqW6BtP3nfX5UWChFDeXFLvVW19THiut0F_7HqAiW22noL9bYqXtG1b9kmytltKVUx6Plw_OjEl2w_Z9EHq1SbIZ-5Lkf-a4Tg6b_EW.jpeg": {
+  "file": "items/item-sheet.webp",
+  "category": "items",
+  "name": "item-sheet",
+  "size": [
+   2048,
+   1024
+  ],
+  "about": "Crystals, swords, potions, chests, shields"
+ },
+ "T5kFvB97gIczV1_lZKt-iSFeWz-PkFQgu1lFUmHmdg4.png": {
+  "file": "npc/archivist.webp",
+  "category": "npc",
+  "name": "archivist",
+  "size": [
+   530,
+   729
+  ],
+  "about": "Wizard-gnome archivist (guide)"
+ },
+ "VIXbWvhHTMVDV6-4oNtnnNPpr1yXn0FLppowCR4q9vs.png": {
+  "file": "npc/wayfarer.webp",
+  "category": "npc",
+  "name": "wayfarer",
+  "size": [
+   543,
+   755
+  ],
+  "about": "Human wayfarer"
+ },
+ "VYPhQKUy2sszqBfQpuZ3oWfPa5wNNho9ES_efhu_-Xg.png": {
+  "file": "creatures/griffin.webp",
+  "category": "creatures",
+  "name": "griffin",
+  "size": [
+   720,
+   478
+  ],
+  "about": "Griffin"
+ },
+ "W1NZG4X9uKDpq4C401yf707sz7IH_Fi1uJyc-3OJMusklmnStaJy7F1YRL2VdGQMTSM0UZdhvLOvMkKySsx6JmZQjUmT24pcdOQZLhiGYpgh0oRHriSldfql-wdUMjjP23pQAdzo0fGXkCcwZk2Dn7pOEqhMaPXBa0ceWrTweS8w9c5On5wEH-M_hVqIRe4f.jpeg": {
+  "file": "scenes/sunken-ruins.webp",
+  "category": "scenes",
+  "name": "sunken-ruins",
+  "size": [
+   1500,
+   1200
+  ],
+  "about": "Underwater teal ruins"
+ },
+ "World 2.jpeg": {
+  "file": "scenes/green-valley.webp",
+  "category": "scenes",
+  "name": "green-valley",
+  "size": [
+   1600,
+   718
+  ],
+  "about": "Bright mountain valley"
+ },
+ "World.jpeg": {
+  "file": "scenes/autumn-crags.webp",
+  "category": "scenes",
+  "name": "autumn-crags",
+  "size": [
+   1024,
+   1024
+  ],
+  "about": "Rugged autumn valley"
+ },
+ "XfCn8n0eweP6HKmxfja6Jtz3dlFcQuUNehaQjWmUWe3lFti6d4GVCFZGWkGLOKpjUPhzyVlzBeOxYR1AACCO0cA9634nbNX0TQNSl6dONGrkfDDSKM3d6KYTBC6lO9hevHvWZR_YSxw1udJD4jjZ1tchBXKFnjGymhexw7IpR4zjjle5pVzSajIp_vi5m4gP.jpeg": {
+  "file": "scenes/undersea-city.webp",
+  "category": "scenes",
+  "name": "undersea-city",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Underwater crystal city"
+ },
+ "YGc5qyb8AdzEk_0U86uT-LVfxI2Bcu0irjF9dD5Q62Q.png": {
+  "file": "props/potion.webp",
+  "category": "props",
+  "name": "potion",
+  "size": [
+   498,
+   704
+  ],
+  "about": "Green potion"
+ },
+ "Z9JX1yKCRpNEbNRAo-XcA7dm3niYjiBXkdGK5rbAAx8.png": {
+  "file": "props/grass-mound.webp",
+  "category": "props",
+  "name": "grass-mound",
+  "size": [
+   720,
+   316
+  ],
+  "about": "Grassy mound"
+ },
+ "Zup_NwydY0XEne6Qg7ebD0uOuN8ziL2saY3XNXjtQ-c.png": {
+  "file": "npc/elf-mage.webp",
+  "category": "npc",
+  "name": "elf-mage",
+  "size": [
+   646,
+   728
+  ],
+  "about": "Elven lady"
+ },
+ "_FvPOXQsXVTaWYA03-4bMJOwf8y8Ge0N_5FwIv3wHp8.png": {
+  "file": "props/last-key.webp",
+  "category": "props",
+  "name": "last-key",
+  "size": [
+   300,
+   742
+  ],
+  "about": "The Last Key"
+ },
+ "_JIdQdQlqL6x6bR81OYiTJKROxehR3l9HJ4GYFgg_1Q.png": {
+  "file": "props/tudor-house.webp",
+  "category": "props",
+  "name": "tudor-house",
+  "size": [
+   720,
+   524
+  ],
+  "about": "Timber-frame house"
+ },
+ "_trjnPIfzg-oSGQZpFHpQ2xwfRcWuGNeWaVuRlTgz74.png": {
+  "file": "vfx/ice-burst.webp",
+  "category": "vfx",
+  "name": "ice-burst",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Ice burst"
+ },
+ "aOv2r9LgoxvkZhuTtHveR60VXASVLDxkE-9qokBpxfE.png": {
+  "file": "creatures/mantis.webp",
+  "category": "creatures",
+  "name": "mantis",
+  "size": [
+   720,
+   522
+  ],
+  "about": "Giant mantis"
+ },
+ "an71oYsnE793KMkgTglAYcu4aXntkBid6p4WCnzNL48.png": {
+  "file": "props/pillar.webp",
+  "category": "props",
+  "name": "pillar",
+  "size": [
+   323,
+   744
+  ],
+  "about": "Ruined pillar"
+ },
+ "aqnz5_EllKPFuRTCplFg6GpS0dZ859-LY10K6VEWL-w.png": {
+  "file": "npc/elf-ranger.webp",
+  "category": "npc",
+  "name": "elf-ranger",
+  "size": [
+   391,
+   762
+  ],
+  "about": "Elven ranger"
+ },
+ "bFcgHYgNTvYddx2Eo2mruNj29RypNY7hG55wjfYb0tU.png": {
+  "file": "vfx/light-beam.webp",
+  "category": "vfx",
+  "name": "light-beam",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Green light beam"
+ },
+ "c17Xg7xVHyy0mRZsdpwgxHY3_4hkF_8ijKi9aywdcES0L8VMvgaBnvKtj1K3HUuuIxA0KibFJf83y1ngRBYeFXCOwauaOEW5eRjP66jkMziXzUIVcmqCqnVuH-duLEHo0HiFiyCM8mRW8VwwVQe2qXS35BkKpigsQ6v--tTaG_bM-GxNWaMuJtYw-LVviFKt.jpeg": {
+  "file": "scenes/cloud-valley.webp",
+  "category": "scenes",
+  "name": "cloud-valley",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Cloudy forest valley"
+ },
+ "dbx7Jhs4j-rVsr7RoCIaZoKTyE2HNbjBTDqTGd5n68ifhWXgR1Y8OM944tlmRzPpB_X7uuAYNE3NmwsK7CQ4SZUQdGNSwc1W8bMzHH2hnWFtJxqkkp650IXf32bEjeRZMk_yRWv0seLGi9DNGnZfN0BwOkd73M9EwlvLyj_7OKiS_hN_YlA52RP3lqP3OGlc.jpeg": {
+  "file": "scenes/storm-coast.webp",
+  "category": "scenes",
+  "name": "storm-coast",
+  "size": [
+   728,
+   455
+  ],
+  "about": "Dark ruins on a stormy sea"
+ },
+ "eLZCgKxKmRbEM1YpFcqkIM6718xWRHO3uyWhnfuMGLA.png": {
+  "file": "creatures/sea-serpent.webp",
+  "category": "creatures",
+  "name": "sea-serpent",
+  "size": [
+   720,
+   494
+  ],
+  "about": "Sea serpent"
+ },
+ "ePVC2ZFEoz8YMFXtRifo865zG974rqXY1YBvaS2Evj-NVejypssGKaUC2r6ZcNmegT9ohmGEdzATJKGArvW2DnTTVr0jo76CulHuATH3qNJfw-TXY_cAQPz5W8EZO8YsHTE2i9huwFYzMVB4u_T3iolYEw4dkR64nJxCdTbD3DeosXqlyTlWZ8tsoyUD3m3K.jpeg": {
+  "file": "scenes/ancient-grove.webp",
+  "category": "scenes",
+  "name": "ancient-grove",
+  "size": [
+   1024,
+   1024
+  ],
+  "about": "Ancient grove with ruins"
+ },
+ "eWRhAlxZfEtkbKg0xXyLMZv3L-Hr-onO0kE1YlYMzWs.png": {
+  "file": "props/bow.webp",
+  "category": "props",
+  "name": "bow",
+  "size": [
+   183,
+   766
+  ],
+  "about": "Longbow"
+ },
+ "ew4mR9YT-UKzjKsivCGEZQqj0deYZXNrUr4tOdzzAXQ4eO_VR_hrP9LxpQo7yBaPXQ9hB5isg6MyXTctGwNLZIsFurdMEIZcTy3iR_fI2-25Q5ZeA1XoPZ3mhWASIq9ZwUuSubZ-IMBViczpALmjVMqs-EpkuNcuLSb27R2JA1hgI8TJ8c7Lzz6_cFfjc9aB.jpeg": {
+  "file": "scenes/alpine-village.webp",
+  "category": "scenes",
+  "name": "alpine-village",
+  "size": [
+   1080,
+   720
+  ],
+  "about": "Alpine village with a river"
+ },
+ "fzp2Y5dhNLAyQF3RHGhOxkWqj4SeJvUPp8tEfiu9wwE.png": {
+  "file": "props/wall-tower.webp",
+  "category": "props",
+  "name": "wall-tower",
+  "size": [
+   720,
+   419
+  ],
+  "about": "Wall and tower"
+ },
+ "g8M4V0bbJGsswTBlfLDwg9-RI-fJMeWiIs-scW7rQsY.png": {
+  "file": "props/ruined-arches.webp",
+  "category": "props",
+  "name": "ruined-arches",
+  "size": [
+   720,
+   393
+  ],
+  "about": "Ruined arches"
+ },
+ "gG0_s2atnblk_xYGJGhS5JrM1wexLFN7N-gkd8398tg.png": {
+  "file": "textures/ice.webp",
+  "category": "textures",
+  "name": "ice",
+  "size": [
+   512,
+   279
+  ],
+  "about": "Tileable ice"
+ },
+ "gId4eHHYnDqMWxs3s3JSQG4VDKYwPUg2U_1I1siVrJA.png": {
+  "file": "vfx/rune-circle.webp",
+  "category": "vfx",
+  "name": "rune-circle",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Blue rune circle"
+ },
+ "gKX8a1go1mWyOD_3Ctd04vYTyqHbj0salyVUOnaqHso.png": {
+  "file": "props/dock.webp",
+  "category": "props",
+  "name": "dock",
+  "size": [
+   720,
+   487
+  ],
+  "about": "Wooden dock"
+ },
+ "gtBVWxsCOEjvCGmqS-azWjVmIy2Or8d1FVmjuhP9jaI.png": {
+  "file": "creatures/wolf.webp",
+  "category": "creatures",
+  "name": "wolf",
+  "size": [
+   720,
+   473
+  ],
+  "about": "Dire wolf"
+ },
+ "hnWxCvnFGMz0Agk5ogD9Vg7r9h1ORd5-6y4dA8NSSHU-GrAZvshbnWtt6vldmnePRnzVRHshD41QykFXCxmVV8aC8yAuNA1GuHswQmBjdIuzL0bRg4pMIS7poNyQiz5sEtpfA69zMhYgmALKBsZP6rk-18iHsoXS-STIcIUgEDO5n_V7csrubmFhZ5-Ud3mh.jpeg": {
+  "file": "scenes/canal-city.webp",
+  "category": "scenes",
+  "name": "canal-city",
+  "size": [
+   600,
+   480
+  ],
+  "about": "Colourful harbour city"
+ },
+ "iZKZIPtLXAEvf3qbG2X5E5yCp4r1CjD_j9FdLmIWBlA.png": {
+  "file": "props/watchtower.webp",
+  "category": "props",
+  "name": "watchtower",
+  "size": [
+   326,
+   745
+  ],
+  "about": "Stone watchtower"
+ },
+ "jPca2d612n7lNvpad8SNcj1iMGQ11uMghsJuDKKOCWU.png": {
+  "file": "npc/water-spirit.webp",
+  "category": "npc",
+  "name": "water-spirit",
+  "size": [
+   533,
+   685
+  ],
+  "about": "Water spirit"
+ },
+ "jbrXwNMZLwbhF7bTb8TsUGDk9TbOTy2YzMfe-C1tv_0.png": {
+  "file": "textures/sand.webp",
+  "category": "textures",
+  "name": "sand",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable sand"
+ },
+ "jfRsnOY2AGKkpuNFMmH1IDrYEWc68ipn2CRZ3Td7NDMj778iGjssJGeSYLJTgX8Asi041GFoeT-S4Mc6a6oDfB99noqgCqmHtoKygjQeA_tnB2wLhLMMJYHAh9gldsp2f0f-iO3VWiKbL03AEhP1GV26-j_d0kVyDSLpx-3K_wP_MOrS_89F-_ZV8jyAB2I7.jpeg": {
+  "file": "scenes/canyon-city.webp",
+  "category": "scenes",
+  "name": "canyon-city",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Sandstone city in a canyon"
+ },
+ "jvCcz0IIdeB_Ve_aWryDavXTNEzog9G6KS6qK5KWDw1CWgp-fnufvly3WvGhgtaSFS_Dr_9PVvHVUJPB88qrvSo5vtbz4FinkCqyy0ovf2mBaaKYVsgpPk3RhG7L8mU3mlRz3xqKUwFjtPLBNoRFGIw9OpqxSP5hh1EKVEvDRQZoLZDgfM1UgxiZduaLmvHd.jpeg": {
+  "file": "scenes/red-canyon.webp",
+  "category": "scenes",
+  "name": "red-canyon",
+  "size": [
+   1000,
+   501
+  ],
+  "about": "Red canyon temple"
+ },
+ "lSiXcDkxyp06i0cQKPGvNvgVq7Wx369Agc-Sorv52sMZZZXSukTb5kYHZxtOurrYXNSHBn5hiEayDw0m99kAemSbQ1DbFYfT12pdWD40WbpoFDHQ7-pISwk0sdfmXGaFjw2CFOiMeO34yT9faz2Z5XQ9XszWqpJHwRqbN-Z66sCTvsgwAW0cGAQ71B81lWVH.jpeg": {
+  "file": "scenes/lagoon.webp",
+  "category": "scenes",
+  "name": "lagoon",
+  "size": [
+   1200,
+   800
+  ],
+  "about": "Tropical lagoon"
+ },
+ "lp6Jbs9y3xEh1QSsndnXWip16dMaEJaXMolzP4iU2B4.png": {
+  "file": "npc/dryad.webp",
+  "category": "npc",
+  "name": "dryad",
+  "size": [
+   579,
+   760
+  ],
+  "about": "Dryad"
+ },
+ "lspUfrvbPzjKvLpJ1tNQ00zpi3QkO6Z5wjr62eO0rqFWz9vqNDWKNcxadmM7BlHa4TvFdLb3CHlcMA3Rot1ZOST8Q9PAYxgiVkSTgpmmEYxXOWmD2YqrFCgsBIMV72Qxxs-4naJN-s6gL6fvL8FI45Scb-qMhBi2BE73LIMIkmSDfXYbaRSnby8IbD73OKJA.jpeg": {
+  "file": "scenes/floating-ruins.webp",
+  "category": "scenes",
+  "name": "floating-ruins",
+  "size": [
+   1600,
+   900
+  ],
+  "about": "Floating black rocks over a ruined city"
+ },
+ "mZh1BUnEmS9i6ejHUX59oWzBMh5ZT8UaRmknZQ7LzxU.png": {
+  "file": "npc/stone-druid.webp",
+  "category": "npc",
+  "name": "stone-druid",
+  "size": [
+   720,
+   763
+  ],
+  "about": "Bearded stone druid"
+ },
+ "nKV-yvIS-LRlmICIh4NF5ZkVWz7JSwqETiLGfg2SGwE.png": {
+  "file": "textures/grass.webp",
+  "category": "textures",
+  "name": "grass",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable grass"
+ },
+ "nk2K1pHqa73N0cKnLrYMtW7ZOz6n1-yA-ApKyxznnzU.png": {
+  "file": "props/reeds.webp",
+  "category": "props",
+  "name": "reeds",
+  "size": [
+   720,
+   672
+  ],
+  "about": "Reeds"
+ },
+ "oOYHaWaQ8d2vuqM-fIdVARjCJTwolCNPkufWX83VAB8.png": {
+  "file": "npc/goblin-shaman.webp",
+  "category": "npc",
+  "name": "goblin-shaman",
+  "size": [
+   639,
+   757
+  ],
+  "about": "Goblin shaman"
+ },
+ "pvghUrYSqb4668hTjjIhfRVRl7fSDbeRCB2EhPQln8zz5N8ELfmBPJd8lyGYLS6wNCVum9Vt_zB-s6ncAS-r2Wazx9JRtYquzBBZGFwekWVjXbSNDlESLG8_RnzCep2jimy13uqLyNxKskHZRODLIPYZS6F5pf1tN7OQ2jAOUa_LkGiGba50kIFlFP5pNWkB.jpeg": {
+  "file": "scenes/golden-city.webp",
+  "category": "scenes",
+  "name": "golden-city",
+  "size": [
+   1024,
+   1024
+  ],
+  "about": "Golden city with bridges"
+ },
+ "qVNtsgMIGpcjDtJR4TZBZESuw2Ss8jMdoPC2-7fLtnE.png": {
+  "file": "npc/angel.webp",
+  "category": "npc",
+  "name": "angel",
+  "size": [
+   720,
+   407
+  ],
+  "about": "Angel"
+ },
+ "rCthEOm1PeOxmVIUq8jpci6UpHaCZbMH4AdtAonqGw0.png": {
+  "file": "textures/metal.webp",
+  "category": "textures",
+  "name": "metal",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable riveted metal"
+ },
+ "r_v8E-gYBgiHEfGv_SDRVF3gz6XyMuQlNOPxLaxd9U8.png": {
+  "file": "npc/ice-spirit.webp",
+  "category": "npc",
+  "name": "ice-spirit",
+  "size": [
+   470,
+   757
+  ],
+  "about": "Ice spirit"
+ },
+ "s7FmXh5szPs7GqpoWr09Ttidi1VuMk3jeor604h9LuY.png": {
+  "file": "creatures/bear.webp",
+  "category": "creatures",
+  "name": "bear",
+  "size": [
+   719,
+   712
+  ],
+  "about": "Cave bear"
+ },
+ "sB2Nl4_rjOE482Wgo1pURnZ0RCHDP7Oppf92KFGfwV8.png": {
+  "file": "props/plate-armor.webp",
+  "category": "props",
+  "name": "plate-armor",
+  "size": [
+   720,
+   561
+  ],
+  "about": "Plate armour"
+ },
+ "sCMJbThpqQhP0TUwOjPfrQaxZrJoslrJzQE2mEgynIYbPrm-eAF56o4gqhf2CK0isRj7YsMvLmbv6dwdfKNjjIetOIrvR_BxvkDuSfrYLo9zJq2EYfm2AXBwHLp7pVQTwdnGwMPgLAiA_6SqwIHDKettlqnDcRmxNEFRCKpHC5o4FOHpMNIdHryUQ1G-mlE3.jpeg": {
+  "file": "scenes/violet-ruins.webp",
+  "category": "scenes",
+  "name": "violet-ruins",
+  "size": [
+   800,
+   450
+  ],
+  "about": "Violet magical ruins"
+ },
+ "sk9i31KF7H2frDo9zkeVOTELEFx0JD5P9ZgAnxsFm1c.png": {
+  "file": "textures/lava.webp",
+  "category": "textures",
+  "name": "lava",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable lava"
+ },
+ "tbr3Zlw6wxk0H1MnV6pfBJBW6MMn7Um6VYpuBbcUEkU.png": {
+  "file": "textures/snow.webp",
+  "category": "textures",
+  "name": "snow",
+  "size": [
+   512,
+   512
+  ],
+  "about": "Tileable snow"
+ },
+ "tec6XFsegmeQTTFacQEFgw9mTdl9dsqnB4Su8bAm2Ng.png": {
+  "file": "npc/halfling-scout.webp",
+  "category": "npc",
+  "name": "halfling-scout",
+  "size": [
+   499,
+   751
+  ],
+  "about": "Halfling"
+ },
+ "uSz7bUDQPp504fa7ytGx-pRXo98QeIE4Qe-jMWHdSOE.png": {
+  "file": "npc/captain.webp",
+  "category": "npc",
+  "name": "captain",
+  "size": [
+   575,
+   758
+  ],
+  "about": "Human captain"
+ },
+ "vBlSO2H7ShYfdpNi7F8caL253Ngt_CXr3w0YdojxShc.png": {
+  "file": "props/mushrooms.webp",
+  "category": "props",
+  "name": "mushrooms",
+  "size": [
+   720,
+   586
+  ],
+  "about": "Glowing mushrooms"
+ },
+ "vo21rZZg8av7JNShmvfTpMcjlEvS7wgQCc9PAPoU_eM.png": {
+  "file": "props/crystal-staff.webp",
+  "category": "props",
+  "name": "crystal-staff",
+  "size": [
+   172,
+   750
+  ],
+  "about": "Crystal staff"
+ },
+ "wCNPBbxOHxjY0LDtlFK-hO_t3iILDwczgIgsghHPiscau5AaU_DDGL3bFMhVILkTaww84S9P9B2jyjk26z22gNWM9BnMSMhngwBeAZVaYeMuDlcntJkST8-Rgw_k6a6sKtEJJf134vznrASBmjEVNbzgtCp6yrQM3WMQJCs927qw5QFY6VtsQjIIzlcoacqk.jpeg": {
+  "file": "scenes/desert-canyon.webp",
+  "category": "scenes",
+  "name": "desert-canyon",
+  "size": [
+   1000,
+   1000
+  ],
+  "about": "Desert canyon with travellers"
+ },
+ "wKLQy5MCJi6WJyNywjFv_rhw-h2OuwBV-nQ_TxydJUQ.png": {
+  "file": "props/vines.webp",
+  "category": "props",
+  "name": "vines",
+  "size": [
+   720,
+   748
+  ],
+  "about": "Hanging vines"
+ },
+ "wNM8KX41qdIUHcr5d_ofW7vujkBGT0Qzp-kc6N-qNyM.png": {
+  "file": "npc/drow-blade.webp",
+  "category": "npc",
+  "name": "drow-blade",
+  "size": [
+   720,
+   616
+  ],
+  "about": "Drow"
+ },
+ "wp4REEJQ4TzsObedOMTIYanveXvqJczsj_9wpsjWIKU.png": {
+  "file": "props/cliff-rock.webp",
+  "category": "props",
+  "name": "cliff-rock",
+  "size": [
+   720,
+   536
+  ],
+  "about": "Cliff rock"
+ },
+ "xKhVj1RfGmDYXR_gEbvkgWUE7p8KKO-uPeZ0lLKNXMM.png": {
+  "file": "creatures/golem.webp",
+  "category": "creatures",
+  "name": "golem",
+  "size": [
+   708,
+   735
+  ],
+  "about": "Stone golem"
+ },
+ "yTRGfK8qkfxqWNV-v7MqSDg7QD6R5yuO4FgjwVIdEEI.png": {
+  "file": "props/mossy-rocks.webp",
+  "category": "props",
+  "name": "mossy-rocks",
+  "size": [
+   720,
+   456
+  ],
+  "about": "Mossy rocks"
+ },
+ "z2tvdN59siAd5kKwj7u9SE1K_XCvrB_yzSAMPjZX9Nk.png": {
+  "file": "npc/fairy.webp",
+  "category": "npc",
+  "name": "fairy",
+  "size": [
+   720,
+   679
+  ],
+  "about": "Pastel fairy"
+ },
+ "zHMvsSlJRd8Hs42GFmXvkN2CH4BeEgVq7SDE9QvI2n0.png": {
+  "file": "props/boulders.webp",
+  "category": "props",
+  "name": "boulders",
+  "size": [
+   720,
+   417
+  ],
+  "about": "Boulders"
+ },
+ "zM0PiM0pBnXDsDpWasDumUW8WYm1Xt2ALZOP7zvsPfo.png": {
+  "file": "vfx/lightning.webp",
+  "category": "vfx",
+  "name": "lightning",
+  "size": [
+   768,
+   419
+  ],
+  "about": "Lightning bolt"
+ },
+ "heroes/elf": {
+  "file": "heroes/elf.webp",
+  "category": "heroes",
+  "name": "elf",
+  "about": "elf bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/human": {
+  "file": "heroes/human.webp",
+  "category": "heroes",
+  "name": "human",
+  "about": "human bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/dwarf": {
+  "file": "heroes/dwarf.webp",
+  "category": "heroes",
+  "name": "dwarf",
+  "about": "dwarf bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/tiefling": {
+  "file": "heroes/tiefling.webp",
+  "category": "heroes",
+  "name": "tiefling",
+  "about": "tiefling bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/dragonborn": {
+  "file": "heroes/dragonborn.webp",
+  "category": "heroes",
+  "name": "dragonborn",
+  "about": "dragonborn bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/halfling": {
+  "file": "heroes/halfling.webp",
+  "category": "heroes",
+  "name": "halfling",
+  "about": "halfling bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/drow": {
+  "file": "heroes/drow.webp",
+  "category": "heroes",
+  "name": "drow",
+  "about": "drow bust portrait 512x512 (uniform crop)"
+ },
+ "heroes/orc": {
+  "file": "heroes/orc.webp",
+  "category": "heroes",
+  "name": "orc",
+  "about": "orc bust portrait 512x512 (uniform crop)"
+ }
+}
