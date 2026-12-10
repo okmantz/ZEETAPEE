@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { KEYS, POS, START, GOAL, neighbors, TERRAIN, STRUCTS, UNITS, CREATURES, RACES } from './data.js';
 import { geo, mat, glow, BOX, CYL, CONE, SPH, ICO, TOR, mesh, srand, label, flag, stoneM, roofM, woodM, bStruct, bCreature, bHero } from './models.js';
-import { passKnown } from './engine.js';
+import { passKnown, isCastle } from './engine.js';
+import { bFx, bPortal, bRiver, animateFx } from './synth3d.js';
 
 const S = 2.6;           // distance between key centers
 const TILE = 2.3;        // key size
@@ -135,7 +136,7 @@ export class World3D {
     const crownHolder = st.crown && st.crown.uid;
     for (const k of KEYS) {
       const r = st.regions[k], t = this.tiles[k];
-      const sig = JSON.stringify([r.t, r.st.map((s) => s.k + s.by), (r.po || []).map((x) => x.k + (x.f || '') + ((x.g || []).length) + (x.d || 0))]);
+      const sig = JSON.stringify([r.t, r.fx ? r.fx.map((f) => f.id + f.hp) : 0, r.env ? JSON.stringify(r.env).length + (r.env.river ? r.env.river.liq : '') : 0, r.wip ? r.wip.map((w) => w.id + w.done) : 0, r.st.map((s) => s.k + s.by), (r.po || []).map((x) => x.k + (x.f || '') + ((x.g || []).length) + (x.d || 0))]);
       if (this.sigs[k] !== sig) { this.sigs[k] = sig; this._rebuildTile(k, r, st); }
       const msig = JSON.stringify(r.mon.map((m) => m.k + m.id));
       if (this.sigs['m' + k] !== msig) {
@@ -155,14 +156,15 @@ export class World3D {
   }
 
   _syncPasses(st, myId) {
-    const me = st.players[myId]; const sig = JSON.stringify((st.passes || []).map((p) => me && passKnown(st, me, p) ? p.a + p.b : ''));
+    const me = st.players[myId]; const sig = JSON.stringify((st.passes || []).map((p) => me && passKnown(st, me, p) ? p.a + p.b + (p.open ? 'o' : '') : ''));
     if (this._psig === sig) return; this._psig = sig; this.passGroup.clear();
     for (const p of st.passes || []) {
       if (!me || !passKnown(st, me, p)) continue;
       const a = tilePos(p.a), b = tilePos(p.b); const mid = a.clone().lerp(b, 0.5); mid.y = 2.2 + a.distanceTo(b) * 0.25;
       const curve = new THREE.QuadraticBezierCurve3(a.clone().setY(0.4), mid, b.clone().setY(0.4));
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.05, 6, false), glow(0xb08cff, { transparent: true, opacity: 0.8 }));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.05, 6, false), glow(p.open ? 0xff9bf0 : p.hid ? 0x7fffd4 : 0xb08cff, { transparent: true, opacity: p.hid ? 0.45 : 0.8 }));
       this.passGroup.add(tube);
+      if (p.open) for (const e of [a, b]) { const po = bPortal(p.sp); po.position.copy(e).setY(0.05); po.scale.setScalar(0.6); this.passGroup.add(po); }
     }
   }
 
@@ -173,14 +175,18 @@ export class World3D {
     const dec = t.getObjectByName('dec'); dec.clear();
     const occ = r.st.slice(0, 4).map((_, i) => SLOTS[i]);
     dec.add(decor(k, r.t, occ));
+    // imagined terrain features: ranges, barriers, chasms, passages, storms, rivers of water or lava, unfinished builds
+    for (const f of (r.fx || [])) { if (f.hp <= 0) continue; const o = bFx(f); o.scale.setScalar(0.7); dec.add(o); }
+    if (r.env && r.env.river) { const o = bRiver(r.env.river.liq, k); o.position.set(0, 0.02, 0.1); dec.add(o); }
+    for (const w of (r.wip || [])) { const sc = mesh(BOX(0.9, 0.06, 0.9), mat(0xc4c7d4, { transparent: true, opacity: 0.35 }), 0, 0.5 * (w.done / w.need) + 0.05, 0, false); sc.scale.y = 1 + 8 * (w.done / w.need); dec.add(sc); const l = label(`🏗️ ${w.done}/${w.need}`, { fs: 44, scale: 0.007 }); l.position.y = 1.4; dec.add(l); }
     const sg = t.getObjectByName('st'); sg.clear();
     r.st.slice(0, 4).forEach((s, i) => {
       const def = STRUCTS[s.k] || st.bestiary[s.k]; const owner = st.players[s.by]; const col = owner ? owner.color : '#cccccc';
       const o = bStruct(s.k, def && def.custom ? def : null, col);
-      const bridge = s.k === 'bridge';
+      const bridge = s.k === 'bridge' || !!(def && def.bridge);
       o.position.set(bridge ? 0 : SLOTS[i][0], bridge ? -0.02 : 0, bridge ? 0 : SLOTS[i][1]);
-      if (s.k === 'castle' && r.st.length === 1) o.position.set(0, 0, 0), o.scale.setScalar(1.25);
-      const tg = (s.k === 'castle' && r.st.length === 1) ? 1.25 : 1; o.userData.target = tg; o.userData.build = 0; o.scale.setScalar(0.01);
+      if (isCastle(st, s.k) && r.st.length === 1) o.position.set(0, 0, 0), o.scale.setScalar(1.25);
+      const tg = (isCastle(st, s.k) && r.st.length === 1) ? 1.25 : 1; o.userData.target = tg; o.userData.build = 0; o.scale.setScalar(0.01);
       sg.add(o);
     });
     const poi = t.getObjectByName('poi'); poi.clear();
@@ -191,7 +197,7 @@ export class World3D {
       const l = label(ICON[x.k] || '❔', { fs: 64, scale: 0.0075, bg: 'rgba(10,14,30,.5)' }); l.position.set(0.62 - i * 0.42, 0.28, 0.82); poi.add(l);
     });
     const fr = t.getObjectByName('frame'); fr.clear();
-    const own = r.st.find((s) => s.k === 'castle' && s.by) || r.st.find((s) => s.by);
+    const own = r.st.find((s) => isCastle(st, s.k) && s.by) || r.st.find((s) => s.by);
     if (own && st.players[own.by]) {
       const c = new THREE.Color(st.players[own.by].color).getHex(); const fm = glow(c, { emissiveIntensity: 0.55 });
       const e = TILE - 0.1; for (const [w, d, x, z] of [[e, 0.07, 0, e / 2], [e, 0.07, 0, -e / 2], [0.07, e, e / 2, 0], [0.07, e, -e / 2, 0]]) fr.add(mesh(BOX(w, 0.08, d), fm, x, 0.02, z, false));
@@ -274,7 +280,7 @@ export class World3D {
     if (this.paused) return;
     const dt = Math.min(0.05, (now - (this._last || now)) / 1000); this._last = now; const T = (now - this.t0) / 1000;
     if (this._focus) { const f = this._focus; f.t = Math.min(1, f.t + dt * 2.2); const e = 1 - Math.pow(1 - f.t, 3); const prev = this.controls.target.clone(); this.controls.target.lerpVectors(f.from, f.to, e); this.camera.position.add(this.controls.target.clone().sub(prev)); if (f.d) { const dir = this.camera.position.clone().sub(this.controls.target); const cur = dir.length(); dir.setLength(cur + (f.d - cur) * 0.08); this.camera.position.copy(this.controls.target).add(dir); } if (f.t >= 1) this._focus = null; }
-    this.controls.update();
+    this.controls.update(); if (this.passGroup) animateFx(this.passGroup, T);
     if (this.shake > 0) { this.shake -= dt; this.camera.position.x += (Math.random() - 0.5) * 0.12 * this.shake; this.camera.position.y += (Math.random() - 0.5) * 0.12 * this.shake; }
     // tiles
     for (const k of KEYS) {
@@ -285,6 +291,7 @@ export class World3D {
       if (this.hl.sel === k) { c = 0xffd23f; o = 0.38 + 0.1 * Math.sin(T * 3); }
       ov.material.color.setHex(c || 0xffffff); ov.material.opacity = o;
       const top = t.getObjectByName('top'); if (top.userData.water) top.position.y = -0.04 + Math.sin(T * 1.6 + POS[k].c) * 0.02;
+      const dc = t.getObjectByName('dec'); if (dc && dc.children.length > 1) animateFx(dc, T);
       const sg = t.getObjectByName('st');
       for (const o2 of sg.children) {
         if (o2.userData.build !== undefined && o2.userData.build < 1) { o2.userData.build = Math.min(1, o2.userData.build + dt * 2.5); const tg = o2.userData.target || 1; const e = 1 - Math.pow(1 - o2.userData.build, 3); o2.scale.setScalar(Math.max(0.01, tg * e)); }

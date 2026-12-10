@@ -7,6 +7,7 @@ import { World3D } from './world3d.js';
 import { Explore3D } from './explore3d.js';
 import { heroSelect } from './hero.js';
 import { entryPoint } from './local.js';
+import * as CR from './creation.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -301,8 +302,8 @@ function renderHint() {
 
 /* ---------------- dock (map view) ---------------- */
 function renderDock() {
-  const items = [['🧭', 'Travel', 'move'], ['🌲', 'Explore', 'explore'], ['🏗️', 'Build', 'build'], ['⚔️', 'Fight', 'fight'], ['⋯', 'More', 'more']];
-  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}" class="${id === 'explore' ? 'hot' : ''}"><span>${e}</span>${l}</button>`).join('');
+  const items = [['🧭', 'Travel', 'move'], ['🌲', 'Explore', 'explore'], ['✨', 'Imagine', 'imagine'], ['🏗️', 'Build', 'build'], ['⚔️', 'Fight', 'fight'], ['⋯', 'More', 'more']];
+  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}" class="${id === 'explore' || id === 'imagine' ? 'hot' : ''}"><span>${e}</span>${l}</button>`).join('');
   document.querySelectorAll('#dock button').forEach((b) => b.onclick = () => dockTap(b.dataset.d));
   $('#hudBot').style.display = G.view === 'map' ? '' : 'none';
 }
@@ -602,9 +603,32 @@ const sheets = {
       };
     } }),
 
+  imagine: (st, p) => {
+    const mine = []; for (const k of D.KEYS) { const r = st.regions[k]; for (const m of r.mon) { const d = st.bestiary[m.k]; if (d && d.cr && d.by === p.id) mine.push({ k, e: d.e, n: d.n, hp: Math.round(m.hp), kind: 'mon' }); } for (const x of r.st) { const d = st.bestiary[x.k]; if (d && d.cr && x.by === p.id) mine.push({ k, e: d.e, n: d.n, hp: x.hp, kind: 'st' }); } for (const w of (r.wip || [])) if (w.by === p.id) mine.push({ k, e: '🏗️', n: `${w.n} (${w.done}/${w.need})`, kind: 'wip' }); }
+    const army = Object.entries(p.army).filter(([t]) => st.bestiary[t] && st.bestiary[t].cr).map(([t, n]) => `${st.bestiary[t].e} ${esc(st.bestiary[t].n)}${n > 1 ? ' ×' + n : ''}`);
+    const ex = ['summon a stone golem that guards the pass', 'create a forest with a river and an abandoned castle', 'raise an army of skeletons', 'a loyal ancient fire dragon with four wings', 'open a portal to another dimension', 'turn the river into lava', 'create a mountain range blocking the route', 'create a plague that infects the wolf', 'create an antidote'];
+    return { title: '✨ Imagine', tall: true, html: `<p class="muted" style="margin-top:0"><b>Imagination is the resource.</b> Describe it in your own words — no gold, no wood, only ⚡ energy, <i>scale</i> (bigger takes more steps) and <i>consequences</i> (creatures have wills). Mastery: <b>${CR.masteryTitle(p)}</b>.</p>
+      <textarea id="im" rows="3" maxlength="280" placeholder="summon a massive stone golem that breaks a passage through the mountain…" style="width:100%;font-size:16px"></textarea>
+      <div class="pvrow" id="impv" style="min-height:22px"></div>
+      <div class="row"><button class="btn gold" id="imgo" style="flex:3">✨ Make it real</button><button class="btn ghost" id="imrn" style="flex:1">🎲</button></div>
+      <pre id="imout" style="white-space:pre-wrap;font:14px/1.45 system-ui,sans-serif;margin:10px 0;color:#cfd4ff"></pre>
+      <h4 class="sh">💡 Try</h4><div class="emojis" id="imex">${ex.map((x) => `<button style="width:auto;padding:6px 10px;font-size:13px;text-align:left">${esc(x)}</button>`).join('')}</div>
+      <h4 class="sh">🌍 Yours in the world</h4>${mine.length || army.length ? mine.map((x) => `<div class="it"><span>${x.e}</span><div class="grow"><b>${esc(x.n)}</b> <small class="muted">at ${x.k}${x.kind === 'wip' ? '' : ' · ' + x.hp + ' HP'}</small></div></div>`).join('') + (army.length ? `<div class="it"><span>🎖️</span><div class="grow">With you: ${army.join(', ')}</div></div>` : '') : '<p class="muted mini">Nothing yet. Imagine something.</p>'}
+      <p class="muted" style="font-size:13px">Also try: <i>befriend the golem · negotiate with the dragon · inspect the wolf · collapse the passage · continue · attack the barrier</i>. <a href="manual.html#imagine" target="_blank">Full guide</a>.</p>`,
+      mount: (b) => {
+        const ta = $('#im', b); let t0;
+        const pv = () => { clearTimeout(t0); t0 = setTimeout(() => { const txt = ta.value.trim(); if (!txt) { $('#impv', b).textContent = ''; return; } const r = E.parseCommand(txt, G.st, store.uid); if (!r.act) { $('#impv', b).textContent = '❌ ' + (r.error || ''); return; } const x = E.previewAction(G.st, store.uid, r.act, store.now()); $('#impv', b).innerHTML = x.ok ? `✅ possible · costs <b>${x.ap}⚡</b> only` : `❌ ${esc(x.error)}`; }, 250); };
+        ta.oninput = pv;
+        $('#imgo', b).onclick = async () => { const txt = ta.value.trim(); if (!txt) return; const r = E.parseCommand(txt, G.st, store.uid); if (!r.act) { $('#imout', b).textContent = '❌ ' + (r.error || 'Try “summon…”'); return; } const res = await doAct(r.act); $('#imout', b).textContent = res.ok ? res.msg : '❌ ' + res.error; if (res.ok) { ta.value = ''; $('#impv', b).textContent = ''; } };
+        $('#imrn', b).onclick = () => { ta.value = ex[Math.floor(Math.random() * ex.length)]; pv(); };
+        b.querySelectorAll('#imex button').forEach((x) => x.onclick = () => { ta.value = x.textContent; pv(); ta.focus(); });
+        ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#imgo', b).click(); } };
+      } };
+  },
+
   text: (st, p) => ({ title: '⌨️ Text Commands', tall: true, html: `<p class="muted" style="margin-top:0">Same game, played in emoji — exactly like over SMS. Type a command, or tap a quick move.</p>
     <div class="emojis" id="qm">${Object.entries(D.neighbors(p.pos)).map(([d, k]) => `<button style="width:auto;padding:0 12px;font-size:16px">${D.DIR_EMOJI[d]}${k}</button>`).join('')}<button style="width:auto;padding:0 12px;font-size:16px">⛏️</button><button style="width:auto;padding:0 12px;font-size:16px">🪤</button><button style="width:auto;padding:0 12px;font-size:16px">status</button></div>
-    <div class="row"><input id="ti" placeholder="➡️X   ⚔️X   🐉S   build castle   train knight 3" autocapitalize="off" autocomplete="off" style="flex:4"><button class="btn" id="tg" style="flex:1;padding:12px">Send</button></div>
+    <div class="row"><input id="ti" placeholder="➡️X   ⚔️X   build castle   summon a stone golem that guards the pass" autocapitalize="off" autocomplete="off" style="flex:4"><button class="btn" id="tg" style="flex:1;padding:12px">Send</button></div>
     <pre id="tout" style="white-space:pre-wrap;font:14px/1.4 system-ui,sans-serif;margin:10px 0;color:#cfd4ff"></pre>
     <div class="row"><button class="btn ghost" id="tcopy">📋 Copy my last move</button><button class="btn ghost" id="tstat">📋 Copy status</button></div>
     <p class="muted" style="font-size:13px">Paste your move into a text message to a friend — they can type it in too. Full list in the <a href="manual.html" target="_blank">manual</a>.</p>`,

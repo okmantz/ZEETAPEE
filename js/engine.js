@@ -14,6 +14,7 @@ import {
   neighbors, step, dist, genName, hashStr,
 } from './data.js';
 import { genLocal, near, rng as seededRng } from './local.js';
+import * as CRE from './creation.js';
 
 export class GameError extends Error {}
 const fail = (m) => { throw new GameError(m); };
@@ -29,6 +30,8 @@ const pick = (st, arr) => arr[Math.floor(rnd(st) * arr.length)];
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 const pairKey = (a, b) => [a, b].sort().join('|');
 export const isAlly = (st, a, b) => a === b || !!st.allies[pairKey(a, b)];
+/** A castle is the built-in 🏰 or any imagined structure flagged castle (a "fortress", "citadel"…). */
+export const isCastle = (st, k) => k === 'castle' || !!(st.bestiary && st.bestiary[k] && st.bestiary[k].castle);
 const cleanText = (s, n) => String(s || '').replace(/[<>&"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const firstGlyph = (s) => { const a = Array.from(String(s || '').trim()); return a.length ? a.slice(0, 2).join('') : ''; };
 const EMO = { gold: '🪙', wood: '🪵', stone: '🪨', mana: '✨' };
@@ -166,6 +169,7 @@ export function ensureState(st, now = Date.now()) {
   st.v = 2; st.passes = st.passes || []; st.hist = st.hist || []; st.set = st.set || {};
   if (st.set.goal === undefined) st.set.goal = (VICTORY[st.set.win] || {}).def || 0;
   if (st.set.locked === undefined) st.set.locked = false;
+  if (st.set.cr === undefined) st.set.cr = true;
   if (!st.set.mode) st.set.mode = 'multi';
   if (!st.set.host) st.set.host = Object.keys(st.players)[0] || null;
   for (const r of Object.values(st.regions)) r.po = r.po || [];
@@ -247,7 +251,7 @@ const gatherMult = (p, res) => 1 + (M(p).gatherAll || 0) + ((M(p).gather || {})[
 /* ---------- region helpers ---------- */
 export function regionOwner(st, key) {
   const r = st.regions[key];
-  const c = r.st.find((s) => s.k === 'castle' && s.by);
+  const c = r.st.find((s) => isCastle(st, s.k) && s.by);
   return (c || r.st.find((s) => s.by) || {}).by || null;
 }
 export function ownedKeys(st, uid) { return KEYS.filter((k) => regionOwner(st, k) === uid); }
@@ -278,10 +282,10 @@ const monsterTotals = (st, mons) => {
   return { atk, hp };
 };
 const enemiesAt = (st, key, p) => Object.values(st.players).filter((q) => q.id !== p.id && q.pos === key && !isAlly(st, p.id, q.id));
-const hostileMons = (st, key, p) => st.regions[key].mon.filter((m) => !(m.by && isAlly(st, m.by, p.id)));
+const hostileMons = (st, key, p) => st.regions[key].mon.filter((m) => !(m.by && isAlly(st, m.by, p.id)) && !(m.pc && m.pc[p.id]));
 
 /* ---------- hidden passes ---------- */
-export function passKnown(st, p, pass) { return Object.keys(pass.k || {}).some((id) => isAlly(st, id, p.id)); }
+export function passKnown(st, p, pass) { return !!pass.open || Object.keys(pass.k || {}).some((id) => isAlly(st, id, p.id)); }
 /** Every way out of a key: ordinary steps plus any hidden passes this hero (or an ally) has found. */
 export function routesFrom(st, p, key) {
   const out = [];
@@ -407,6 +411,8 @@ function progress(st, p, type, info, now) {
 export function moveCost(st, p, key) {
   const r = st.regions[key]; if (!r) fail(`There is no key ${key}.`);
   const t = TERRAIN[r.t];
+  const blk = CRE.blockedReason(st, key, armyTotals(st, p).fly); if (blk) fail(blk);
+  if (CRE.passageAt(st, key)) return 1;
   if (r.t === 'water') {
     if (hasBridge(r)) return 1;
     if (armyTotals(st, p).fly) return 2;
@@ -467,6 +473,8 @@ function checkWin(st, now) {
   const w = st.set.win;
   if (w === 'conquest') {
     for (const p of Object.values(st.players)) if (ownedKeys(st, p.id).length >= (st.set.goal || 8)) { victory(st, p, now); return; }
+  } else if (w === 'wonders') {
+    for (const p of Object.values(st.players)) if (CRE.wondersOf(st, p.id) >= (st.set.goal || 8)) { victory(st, p, now); return; }
   } else if (w === 'renown') {
     const top = Object.values(st.players).sort((a, b) => (b.renown || 0) - (a.renown || 0))[0];
     if (top && (top.renown || 0) >= (st.set.goal || 100)) victory(st, top, now);
@@ -483,7 +491,7 @@ function emptyLand(st, pred) { const c = KEYS.filter((k) => k !== START && k !==
 function wildStrike(st, m, key, now) {
   const d = unitDef(st, m.k); const r = st.regions[key];
   // 1) anyone standing here gets ambushed
-  for (const q of Object.values(st.players).filter((x) => x.pos === key && key !== START)) {
+  for (const q of Object.values(st.players).filter((x) => x.pos === key && key !== START && !(m.pc && m.pc[x.id]) && !(m.by && isAlly(st, m.by, x.id)))) {
     const r2 = fight(st, { ...monsterTotals(st, [m]), def: 0 }, { ...armyTotals(st, q), def: defBonus(st, key, q.id) }, 'A');
     scaleArmy(st, q, keep(q, r2.rd)); m.hp = Math.max(1, m.hp * r2.ra);
     log(st, null, 'combat', key, `${d.e} A wild ${d.n} attacks ${q.name} at ${key}!`, now, q.id);
@@ -497,7 +505,7 @@ function wildStrike(st, m, key, now) {
   const dmg = Math.round((WILD_STRIKE[m.k] || d.atk * 0.6) * (0.8 + rnd(st) * 0.4) * (1 - Math.min(0.7, (sd.def || 0))));
   s.hp -= dmg;
   if (s.hp <= 0) {
-    if (s.k === 'castle') { s.hp = 12; log(st, null, 'raze', key, `${d.e} A ${d.n} nearly levels ${owner ? owner.name + '’s' : 'the'} Castle at ${key}!`, now, s.by); }
+    if (isCastle(st, s.k)) { s.hp = 12; log(st, null, 'raze', key, `${d.e} A ${d.n} nearly levels ${owner ? owner.name + '’s' : 'the'} Castle at ${key}!`, now, s.by); }
     else {
       r.st = r.st.filter((x) => x !== s);
       const msg = `${d.e} A ${d.n} destroys ${owner ? owner.name + '’s ' : 'a '}${sd.n || 'building'} at ${regionName(st, key)} (${key})!`;
@@ -513,7 +521,7 @@ function worldBeat(st, t) {
       if (!m.rm) continue;
       if (rnd(st) < 0.12) {
         const d = unitDef(st, m.k);
-        const opts = Object.values(neighbors(k)).filter((n) => n !== START && (st.regions[n].t !== 'water' || d.fly || hasBridge(st.regions[n])));
+        const opts = Object.values(neighbors(k)).filter((n) => n !== START && (st.regions[n].t !== 'water' || d.fly || hasBridge(st.regions[n])) && !CRE.blockedReason(st, n, !!d.fly));
         if (opts.length) {
           const to = pick(st, opts); r.mon.splice(r.mon.indexOf(m), 1); st.regions[to].mon.push(m);
           log(st, null, 'spawn', to, `${d.e} A wild ${d.n} wanders into ${regionName(st, to)} (${to}).`, t);
@@ -523,6 +531,7 @@ function worldBeat(st, t) {
     }
     if (r.tr && t - r.tr.t > 24 * 3600 * 1000) delete r.tr;
   }
+  CRE.creationBeat(CE, st, t);
   // natural events
   if (rnd(st) < 0.2) {
     const roll = rnd(st);
@@ -605,6 +614,12 @@ function reach(p, act, target, max, what) {
 }
 const poiAt = (st, key, kind, id) => (st.regions[key].po || []).find((x) => x.k === kind && (!id || x.id === id));
 const hrs = (ms) => ms >= 3600000 ? `${Math.ceil(ms / 3600000)} h` : `${Math.max(1, Math.ceil(ms / 60000))} min`;
+
+/** Helpers handed to the creation engine (injected so creation.js never imports engine.js). */
+const CE = {
+  fail, log, hist, gain, spend, rnd, pick, regionName, unitDef, structDef, isAlly, regionOwner, armyTotals,
+  fightMonsters, wildStrike, hasBridge, isCastleKey: isCastle, hostileHere: (st, key, p) => hostileMons(st, key, p),
+};
 
 function run(st, p, act, now) {
   switch (act.a) {
@@ -698,6 +713,7 @@ function run(st, p, act, now) {
       return `Army ${s === 'atk' ? 'strength' : 'toughness'} is now Lv ${p.up[s]}.`;
     }
     case 'summon': return doSummon(st, p, act, now);
+    case 'imagine': return CRE.doImagine(CE, st, p, act, now);
     case 'spell': return doSpell(st, p, act, now);
     case 'attack': return doAttack(st, p, act, now);
     case 'ambush': {
@@ -902,6 +918,7 @@ function doBuild(st, p, act, now) {
 function doSummon(st, p, act, now) {
   const t = act.type, d = unitDef(st, t);
   if (!d || UNITS[t]) fail('Unknown creature.');
+  if (d.cr) fail('Imagined creatures are not summoned from a list — describe one: “summon a stone golem that guards the pass”.');
   const roost = st.regions[p.pos].st.some((s) => s.by === p.id && s.k === 'roost');
   const base = d.cost || { mana: 40, gold: 30 };
   let f = roost ? 0.7 : 1; const sm = (M(p).summon || {})[t]; if (sm) f *= sm;
@@ -939,7 +956,7 @@ function doSpell(st, p, act, now) {
   const r = st.regions[key];
   if (r.t === sp.to) fail(`${key} is already ${TERRAIN[sp.to].n.toLowerCase()}.`);
   const own = regionOwner(st, key);
-  if (own && !isAlly(st, own, p.id) && r.st.some((s) => s.k === 'castle')) fail('A castle’s wards resist your magic.');
+  if (own && !isAlly(st, own, p.id) && r.st.some((s) => isCastle(st, s.k))) fail('A castle’s wards resist your magic.');
   const cost = M(p).spell ? scaleCost(sp.cost, M(p).spell) : sp.cost;
   spend(p, AP_COST.spell); pay(p, cost, sp.n);
   const was = r.t; const nm = regionName(st, key);
@@ -986,12 +1003,12 @@ function doAttack(st, p, act, now) {
   const targets = r.st.filter((s) => !s.by || !isAlly(st, s.by, p.id));
   if (!targets.length) fail('No enemy structures here.');
   spend(p, AP_COST.attack);
-  const s = targets.find((x) => x.k === 'castle') || targets[0];
+  const s = targets.find((x) => isCastle(st, x.k)) || targets[0];
   const dmg = Math.round(armyTotals(st, p).atk * 0.9 * (0.85 + rnd(st) * 0.3));
   s.hp -= dmg;
   const d = structDef(st, s.k), owner = st.players[s.by];
   if (s.hp <= 0) {
-    if (s.k === 'castle') {
+    if (isCastle(st, s.k)) {
       s.by = p.id; s.hp = Math.round(d.hp * 0.4); gain(p, 6);
       const m = `🏰 ${p.name} captures the castle at ${regionName(st, key)} (${key}) from ${owner ? owner.name : 'its ancient guardians'}!`;
       log(st, p.id, 'combat', key, m, now, owner && owner.id); hist(st, 'war', m, key, now); return 'Castle captured!';
@@ -1085,6 +1102,7 @@ export function parseCommand(input, st, uid) {
   if (EMOJI_CMD[cps[0]]) { cmd = { ...EMOJI_CMD[cps[0]] }; rest = cps.slice(1).join(''); }
   else {
     const m = s.match(/^([a-zA-Z]+)\s*(.*)$/);
+    if (st.set.cr !== false && (!m || !WORD_CMD[m[1].toLowerCase()] || ['summon', 'flood', 'forest', 'mountain', 'meadow', 'desert', 'swamp', 'frost'].includes(m[1].toLowerCase()) && /\s/.test(s) )) return { act: { a: 'imagine', text: s } };
     if (!m || !WORD_CMD[m[1].toLowerCase()]) return { error: `I don't know "${cps.slice(0, 12).join('')}". Try ➡️X, ⚔️X, 🐉S, 🚩, "build castle", "train knight 3", "delve", "trade 10 wood gold".` };
     cmd = { ...WORD_CMD[m[1].toLowerCase()] }; rest = m[2];
   }
@@ -1128,6 +1146,7 @@ export function parseCommand(input, st, uid) {
     case 'build': {
       let kind = cmd.kind || Object.keys(STRUCTS).find((k) => k === nameStr || STRUCTS[k].n.toLowerCase() === nameStr);
       if (!kind) kind = Object.keys(st.bestiary).find((k) => st.bestiary[k].type === 'structure' && st.bestiary[k].n.toLowerCase() === nameStr);
+      if (!kind && st.set.cr !== false) return { act: { a: 'imagine', text: s } };
       if (!kind) return { error: 'Build what? castle, banner, tower, wall, farm, sawmill, mine, shrine, market, barracks, bridge, portal, roost.' };
       if (key && key !== p.pos) return { error: 'You can only build on the key where you stand.' };
       return { act: { a: 'build', kind } };

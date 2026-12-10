@@ -248,6 +248,7 @@ export const VICTORY = {
   race:     { n: 'Race to P',    e: '🏁', d: 'Be first to the Last Key (P) and hold it.' },
   conquest: { n: 'Conquest',     e: '🏰', d: 'Rule a number of territories at once.', goals: [6, 8, 10, 12], def: 8, unit: 'territories' },
   renown:   { n: 'Legend',       e: '⭐', d: 'Earn renown by exploring, fighting and building.', goals: [50, 100, 200], def: 100, unit: 'renown' },
+  wonders:  { n: 'Wonders',      e: '🌟', d: 'Imagine the most lasting creations — dragons, fortresses, portals — and keep them standing.', goals: [5, 8, 12], def: 8, unit: 'creations' },
   sandbox:  { n: 'Sandbox',      e: '🌍', d: 'No ending — just build, explore and create.' },
 };
 

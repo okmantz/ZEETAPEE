@@ -45,17 +45,35 @@ Create a campaign → ☰ menu → **Copy invite link** (or share the 5-letter c
 | Storage / multiplayer | `js/store.js` | `FirebaseStore` (real-time) and `LocalStore` (sandbox) share one interface. |
 | Strategic 3D map | `js/world3d.js` | Layer 1: terrain tiles for each key, structures, dragons, hidden-pass arcs, hero pawns. |
 | Explorable territory | `js/explore3d.js`, `js/local.js` | Layer 2: deterministic walkable terrain per key (villages, caves, camps, ruins, harvest nodes). Only *changes* are stored in the campaign. |
+| **Creation engine** | `js/lexicon.js`, `js/parser.js`, `js/procgen.js`, `js/creation.js` | **Imagination is the resource.** Free text → synonym-aware parser → possibility engine → procedural *specs* (JSON, a few hundred bytes) → real shared-world entities. Pure JS, **no generative AI, no image APIs, no credits.** Add vocabulary by adding one row in `lexicon.js`. |
+| Procedural 3D | `js/synth3d.js` | Turns a creation spec into Three.js geometry deterministically (dragons with N wings/horns, golems, castles with towers/moat, ranges, barriers, portals, lava rivers). |
 | Models | `js/models.js` | Shared procedural models incl. 8 race heroes (`bHero`). |
 | Hero select | `js/hero.js` | “Choose Your Hero” screen. Art in `assets/races/` and `assets/places/` — replace files, keep names. |
 | UI | `js/app.js`, `css/style.css` | Lobby, HUD, action sheets, forge, chat, text console. Mobile-first. |
 | Manual | `manual.html` | Player-facing rules + the SMS emoji language. Tables auto-generate from `data.js`. |
-| Tests | `tests/*.mjs` | `node tests/engine.test.mjs && node tests/scenarios.test.mjs` |
+| Tests | `tests/*.mjs` | `node tests/engine.test.mjs && node tests/scenarios.test.mjs && node tests/creation.test.mjs` |
 
 **Quick vs Saga** share one action-point pool per hero: Quick trickles 1 ⚡ / 6 min (cap 15); Saga regenerates 1 ⚡ / 20 s while you are actively playing (cap 120). Flip the toggle any time — same hero, same world. Passive income from your buildings accrues for up to 24 h.
 
 **Eras**: in *Race* campaigns the first player to reach P and hold it through the coronation timer wins the era; everyone resets to Z (keeping 60% wealth, half army) and the **world persists** — so a campaign can run for weeks. *Sandbox* campaigns never end.
 
 ---
+
+## ✨ The Creation Engine (“Imagine”)
+
+Type what you imagine — *“summon a massive stone golem that breaks a passage through the mountain”*, *“create a forest with a river and an abandoned castle overlooking the valley”*, *“turn the river into lava”*, *“raise an army of skeletons”*, *“open a portal to another dimension”*, *“create a secret passage underneath the enemy’s fortress”* — in the ✨ **Imagine** sheet or the text console (or over SMS). Different phrasings (“summon / create / bring into existence / I call forth a dragon”) become one intent.
+
+**The Zeetapee Principle: imagination is the resource.** There is no creation currency. Instead:
+
+| Limit | What it means |
+|---|---|
+| **Actions** | Every creation costs ⚡ energy — the natural rate limit. |
+| **Scale** | A tree, wolf, fireball or cottage is 1 action; a castle 3 and a mountain range 4 are *multi-step builds* (“continue”), during which anyone may **disrupt** them. |
+| **Consequences** | Creatures have *wills*. A dragon may serve, wander off, or turn on you. A flood hits your own farm. A portal can let something through. Constructs are immune to disease. |
+
+**The Five Laws of Creation**: 1) Everything created has properties (size, element, mobility, intelligence, will, abilities, weaknesses). 2) Everything can be answered — befriend, negotiate, fight, bypass, collapse, banish, counter-summon. 3) Bigger means more steps, never more currency. 4) Creations have consequences, including for their creator. 5) The world must stay playable — Z and P are sacred and a route from Z to P may never be sealed.
+
+Engagement commands: `befriend / negotiate with / fight / banish / recruit / dismiss / inspect <thing>`, `collapse the passage`, `attack the barrier`, `continue`, `disrupt the castle`. Host switch: `st.set.cr = false` turns creation off for a realm. Victory type **🌟 Wonders** (keep the most creations standing) is available alongside Race / Conquest / Legend.
 
 ## Upgrading the graphics later
 

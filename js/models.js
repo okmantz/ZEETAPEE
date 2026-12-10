@@ -1,6 +1,7 @@
 // Zeetapee shared 3D model kit — procedural low-poly art used by the map AND the explorer.
 // Swap any builder for a loaded .glb later; nothing else needs to change.
 import * as THREE from 'three';
+import { bCreatureSpec, bStructSpec } from './synth3d.js'; // imagined things (circular on purpose: only used at call time)
 
 /* ---------- caches & tiny helpers ---------- */
 const geoC = {}, matC = {}, lblC = {};
@@ -45,6 +46,7 @@ export function flag(color, h = 0.7) {
 export const stoneM = () => mat(0xc4c7d4), roofM = (c) => mat(new THREE.Color(c).getHex()), woodM = () => mat(0x8a5a35);
 
 export function bStruct(k, def, col) {
+  if (def && def.sp) return bStructSpec(def.sp, def);
   const g = new THREE.Group();
   if (def && def.custom) {
     g.add(mesh(CYL(0.4, 0.5, 0.2, 8), mat(0x3a3f5c), 0, 0.1, 0));
@@ -86,6 +88,7 @@ export function wings(color, size = 1) {
 }
 
 export function bCreature(k, def, tint) {
+  if (def && def.sp) return bCreatureSpec(def.sp, def);
   const g = new THREE.Group();
   const fly = (def && def.fly) || k === 'dragon' || k === 'phoenix';
   if (def && def.custom) {

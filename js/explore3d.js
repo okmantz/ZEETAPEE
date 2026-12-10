@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { HALF, WALK, WATER_Y, PLOTS, GATES, genLocal } from './local.js';
 import { TERRAIN, STRUCTS, CREATURES, RACES, CONF, CAVES, GOAL, START, neighbors, hashStr, poiInfo } from './data.js';
 import { geo, mat, glow, BOX, CYL, CONE, SPH, ICO, TOR, mesh, label, bStruct, bCreature, bHero, srand } from './models.js';
-import { passKnown } from './engine.js';
+import { passKnown, isCastle } from './engine.js';
+import { bFx, bRiver, bPortal, animateFx } from './synth3d.js';
 
 const SKY = { meadow: 0x9fd8ff, forest: 0x86c2a2, mountain: 0xb4c2de, swamp: 0x7c9a78, desert: 0xf2d29c, tundra: 0xd6e8f6, water: 0x86c4ee };
 const GROUND = { meadow: [0x6fbf45, 0x4f9a35], forest: [0x3f8f45, 0x2c6e36], mountain: [0x8d8f9c, 0x6b6d7a], swamp: [0x58724a, 0x3d5a3a], desert: [0xe8cd86, 0xcfae62], tundra: [0xeef5fb, 0xc8dcea], water: [0x7fb36a, 0x5e9a52] };
@@ -126,7 +127,7 @@ export class Explore3D {
     const dep = r.dep || {}; const live = (id) => dep[id] && now - dep[id] < CONF.REGROW_MS;
     const ss = JSON.stringify([this.L.nodes.map((n) => live(n.id) ? 1 : 0)]); if (this.sigs.n !== ss) { this.sigs.n = ss; this._nodes(live); }
     const ps = JSON.stringify([(r.po || []).map((x) => [x.id, x.f || '', (x.g || []).length, x.d || 0]), this.L.pois.map((p) => p.pass ? (passKnown(st, st.players[this.me] || {}, p.pass) ? 1 : 0) : 0), r.st.map((s) => s.k)]); if (this.sigs.p !== ps) { this.sigs.p = ps; this._pois(r); }
-    const ms = JSON.stringify([r.st.map((s) => s.k + s.by + s.hp), r.t]); if (this.sigs.s !== ms) { this.sigs.s = ms; this._structs(r); }
+    const ms = JSON.stringify([r.st.map((s) => s.k + s.by + s.hp), r.t, (r.fx || []).map((f) => f.id + f.hp), r.env ? JSON.stringify(r.env).length : 0, (st.passes || []).filter((q) => q.open).length]); if (this.sigs.s !== ms) { this.sigs.s = ms; this._structs(r); }
     const mm = JSON.stringify(r.mon.map((m) => m.k + m.id)); if (this.sigs.m !== mm) { this.sigs.m = mm; this._mons(r); }
     this._players(st);
   }
@@ -203,13 +204,17 @@ export class Explore3D {
     r.st.forEach((s) => {
       const def = STRUCTS[s.k] || this.st.bestiary[s.k]; const owner = this.st.players[s.by]; const c = owner ? owner.color : '#b8b8c0';
       const o = bStruct(s.k, def && def.custom ? def : null, c); let x, z, sc = 2.5;
-      if (s.k === 'castle') { if (strongPoi) { x = strongPoi.x; z = strongPoi.z; o.position.set(x, strongPoi.y + 0.3, z); sc = 3.6; } else { x = 0; z = 0; o.position.set(0, this._h(0, 0), 0); sc = 3.4; } }
-      else if (s.k === 'bridge') { x = 0; z = 0; o.position.set(0, this._h(0, 0), 0); sc = 3; }
+      if (isCastle(this.st, s.k)) { if (strongPoi) { x = strongPoi.x; z = strongPoi.z; o.position.set(x, strongPoi.y + 0.3, z); sc = 3.6; } else { x = 0; z = 0; o.position.set(0, this._h(0, 0), 0); sc = 3.4; } }
+      else if (s.k === 'bridge' || (def && def.bridge)) { x = 0; z = 0; o.position.set(0, this._h(0, 0), 0); sc = 3; }
       else { const [px, pz] = PLOTS[slot % 4]; slot++; x = px; z = pz; o.position.set(px, this._h(px, pz), pz); }
       o.scale.setScalar(sc); g.add(o); this.stObjs.push({ x, z, id: s.id });
-      if (owner) { const l = label(owner.name, { fs: 32, scale: 0.0075 }); l.position.set(o.position.x, o.position.y + (s.k === 'castle' ? 8 : 4.2), o.position.z); g.add(l); }
+      if (owner) { const l = label(owner.name, { fs: 32, scale: 0.0075 }); l.position.set(o.position.x, o.position.y + (isCastle(this.st, s.k) ? 8 : 4.2), o.position.z); g.add(l); }
       if (s.hp < ((def && def.hp) || 9999) * 0.5 && s.k !== 'bridge') { const sm = mesh(CYL(0.1, 0.5, 2, 6), mat(0x333333, { transparent: true, opacity: 0.55 }), o.position.x, o.position.y + 2.5, o.position.z, false); sm.name = 'smoke'; g.add(sm); }
     });
+    // imagined features: ranges, barriers, chasms, passages, storms, fire, rivers (and lava)
+    (r.fx || []).forEach((f, i) => { if (f.hp <= 0) return; const o = bFx(f); o.position.set(0, this._h(0, 0), (i - 1) * 3.5 - 6); o.scale.setScalar(f.f === 'barrier' ? 3.2 : 4.2); g.add(o); });
+    if (r.env && r.env.river) { const o = bRiver(r.env.river.liq, this.key || 'k', 3.2); o.position.set(0, this._h(0, 0) + 0.15, 8); o.scale.setScalar(8); g.add(o); }
+    for (const pa of this.st.passes || []) { if (!pa.open || (pa.a !== this.key && pa.b !== this.key)) continue; const o = bPortal(pa.sp); o.position.set(-6, this._h(-6, 4), 4); o.scale.setScalar(2.4); g.add(o); }
     // empty plots — soft pads showing "you can build here"
     const g2 = this.gPlots; g2.clear();
     if (r.t !== 'water' || true) for (let i = slot; i < 4; i++) { const [px, pz] = PLOTS[i]; const pad = mesh(TOR(1.3, 0.05), glow(0xffe27a, { transparent: true, opacity: 0.55, emissiveIntensity: 0.5 }), px, this._h(px, pz) + 0.08, pz, false); pad.rotation.x = Math.PI / 2; g2.add(pad); }
@@ -324,6 +329,7 @@ export class Explore3D {
     this.water.position.y = WATER_Y + Math.sin(T * 1.4) * 0.03; this.water.material.opacity = (this.L.t === 'swamp' ? 0.82 : 0.72) + Math.sin(T) * 0.03;
     for (const g of this.gateObjs) if (g.userData.arc) g.userData.arc.rotation.z += dt * 0.8;
     this.root.traverse((o) => { if (o.name === 'bob') o.position.y += Math.sin(T * 2 + o.position.x * 7) * 0.003; else if (o.name === 'spin3') o.rotation.y += dt * 1.6; else if (o.name === 'pulse') o.scale.setScalar(1 + Math.sin(T * 3) * 0.12); else if (o.name === 'fire') o.scale.y = 1 + Math.sin(T * 14) * 0.2; else if (o.name === 'smoke') { o.position.y += dt * 0.6; if (o.position.y > (o.userData.y0 = o.userData.y0 || o.position.y) + 2) o.position.y = o.userData.y0; } });
+    animateFx(this.gSt, T);
     for (const c of this.gMon.children) { const ph = c.userData.phase || 0; c.position.y = this._h(c.position.x, c.position.z) + Math.sin(T * 1.8 + ph) * 0.06 + (c.userData.wings ? 0.9 + Math.sin(T * 2 + ph) * 0.2 : 0); const w = c.userData.wings; if (w) { w[0].rotation.z = Math.sin(T * 5 + ph) * 0.45; w[1].rotation.z = -Math.sin(T * 5 + ph) * 0.45; } c.rotation.y = Math.sin(T * 0.5 + ph) * 0.6 + Math.PI * 0.2; }
     for (const c of this.gPoi.children) for (const k of c.children) { if (k.userData.idle !== undefined) { k.rotation.y += Math.sin(T * 0.7 + k.userData.idle) * 0.004; const l = k.userData.limbs; if (l) l.armR.rotation.x = Math.sin(T * 2 + k.userData.idle) * 0.15; } if (k.userData.phase !== undefined) k.position.y = Math.sin(T * 2 + k.userData.phase) * 0.05; }
     for (const pw of Object.values(this.pawns)) { const g = pw.g; const dx2 = pw.to[0] - g.position.x, dz2 = pw.to[1] - g.position.z, d = Math.hypot(dx2, dz2); if (d > 0.1) { const s = Math.min(d, 5.5 * dt); g.position.x += dx2 / d * s; g.position.z += dz2 / d * s; g.rotation.y = Math.atan2(dx2, dz2); } g.position.y = this._h(g.position.x, g.position.z); const l = g.userData.limbs; if (l) { const w = d > 0.2 ? Math.sin(T * 10) * 0.7 : 0; l.legL.rotation.x = w; l.legR.rotation.x = -w; } }
