@@ -1,30 +1,15 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0a0919">
 <title>Zeetapee — Manual</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-<style>
-  html,body{overflow:auto;height:auto}
-  .man{max-width:760px;margin:0 auto;padding:24px 18px 70px;line-height:1.55}
-  .man h1{font-size:clamp(40px,12vw,64px);text-align:center;margin:10px 0 0}
-  .man .sub{text-align:center;font-family:Cinzel,serif;letter-spacing:.14em;text-transform:uppercase;color:#d8dcff;margin:0 0 26px}
-  .man h2{font-family:Cinzel,serif;margin:34px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
-  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
-  th,td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;vertical-align:top}
-  th{color:var(--gold);font-weight:600}
-  code,.kbd{background:rgba(255,255,255,.1);padding:1px 7px;border-radius:7px;font-family:ui-monospace,Menlo,monospace}
-  .kb{display:grid;gap:6px;justify-content:center;margin:16px 0;font-family:ui-monospace,Menlo,monospace}
-  .kb div{display:flex;gap:6px}
-  .kb span{width:34px;height:38px;display:grid;place-content:center;background:#1b2252;border:1px solid var(--line);border-radius:9px;font-weight:700}
-  .kb span.z{background:#2a6b4a;border-color:#5be3a1}.kb span.p{background:#7a5a10;border-color:var(--gold)}
-  .ex{background:rgba(255,255,255,.06);border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 12px 12px 0;margin:10px 0;white-space:pre-line}
-  nav{position:sticky;top:0;background:rgba(11,15,38,.9);backdrop-filter:blur(8px);padding:10px 14px;z-index:5;display:flex;gap:14px;font-size:14px;overflow-x:auto;white-space:nowrap}
-</style></head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/doc.css">
+</head>
 <body>
-<nav><a href="./">▶ Play</a><a href="#goal">Goal</a><a href="#map">Map</a><a href="#text">Text play</a><a href="#modes">Quick &amp; Saga</a><a href="#world">World</a><a href="#combat">Combat</a><a href="#win">Winning</a></nav>
+<nav class="dn"><a class="play" href="./">▶ Play</a><a href="#goal">Goal</a><a href="#map">Map</a><a href="#between">In-between</a><a href="#text">Text play</a><a href="#modes">Quick &amp; Saga</a><a href="#world">World</a><a href="#combat">Combat</a><a href="#win">Winning</a><a href="text-guide.html">Text guide</a></nav>
 <div class="man">
-<h1 class="logo">ZEETAPEE</h1><p class="sub">The Last Key — Manual</p>
+<header class="hero"><div class="tl">The Last Key</div><h1>ZEETAPEE</h1><div class="sub">Instruction Manual</div><div class="rule">26 original territories. Infinite possibilities within them. One journey from Z to P.</div>
+<div class="btns"><a class="gold" href="downloads/Zeetapee-Manual.pdf" download>⬇ Download as PDF</a><a href="text-guide.html">💬 Text-play guide</a></div></header>
 
 <h2 id="goal">🎯 Goal</h2>
 <p>Pick a hero, then pick how the campaign is won: <b>👑 Race</b> to the Last Key (P) and hold it through the coronation, <b>🏰 Conquest</b> (rule N territories), <b>⭐ Renown</b> (earn N renown from deeds) or an endless <b>🌱 Sandbox</b>. Play solo against rivals or with friends — same rules either way. After a conquest or renown victory the world keeps going as a sandbox.</p>
@@ -41,12 +26,19 @@
 <p><b>Map</b>: choose where to travel, claim territory and plan routes. <b>Explore</b>: walk inside any territory with the joystick (or WASD / tap to move). Villages, camps, caves, ruins and strongholds are there; trees can be harvested, rocks mined, rivers crossed. One big button always shows the best thing to do where you stand. Walk to the edge gate to step into the next territory.</p>
 <p>Search ruins for <b>hidden passes</b> — shortcuts that skip whole regions, known only to those who find them. Everything players change (felled forests, flooded valleys, castles, captured strongholds, razed towers) is permanent and appears in each player’s “while you were away” digest.</p>
 
-<h2 id="map">🗺️ The Map</h2>
-<p>Every key is a land. Everyone starts on <b>Z</b> (a sanctuary — no fighting there). Move one key at a time: up, down, left or right. Z → X is right; X → S is up.</p>
+<h2 id="map">🗺️ The Map — the original landscape</h2>
+<p>The world is <b>26 permanent territories</b>, one for every letter, in three staggered rows exactly like a keyboard. This never changes. Every territory has its own landscape and identity: <b>Q</b> Elderwood, <b>S</b> Hearthfields, <b>G</b> the Ancient Grove, <b>O</b> Emberpeak the volcano, <b>H</b> the Mirewater, <b>M</b> the Harbor of Lanterns… and <b>P</b>, the golden castle of the Last Key. Rivers, roads, mountain passes and bridges link neighbours.</p>
+<p>Everyone starts on <b>Z</b> (Wanderer’s Landing — a sanctuary, no fighting). Move one key at a time: up, down, left or right. Z → X is right; X → S is up.</p>
 <div class="kb"><div><span>Q</span><span>W</span><span>E</span><span>R</span><span>T</span><span>Y</span><span>U</span><span>I</span><span>O</span><span class="p">P</span></div><div><span>A</span><span>S</span><span>D</span><span>F</span><span>G</span><span>H</span><span>J</span><span>K</span><span>L</span></div><div><span class="z">Z</span><span>X</span><span>C</span><span>V</span><span>B</span><span>N</span><span>M</span></div></div>
-<p>Each key has a terrain — 🌾 meadow, 🌲 forest, ⛰️ mountain, 🪷 swamp, 🏜️ desert or 🌊 water, ❄️ tundra — and up to 4 building slots. Terrain changes how much a step costs and what you gather. Players can reshape it with magic, and every campaign has a different world.</p>
+<p>Each territory has a terrain — 🌾 meadow, 🌲 forest, ⛰️ mountain, 🪷 swamp, 🏜️ desert or ❄️ tundra — and up to 4 building slots. Terrain changes how much a step costs and what you gather. Magic can reshape it (even flood it into 🌊 water); the map then shows the scar, but the territory’s original identity is never lost. Switch between two paintings of the same land — <b>The Continent</b> and the <b>Floating Realms</b> — in ⚙︎ Settings or with the 🗺️ button on the map.</p>
+
+<h2 id="between">✦ The In-Between — the world grows</h2>
+<div class="callout">26 original territories. Infinite possibilities within them. One journey from Z to P.</div>
+<p>The space <i>between</i> territories belongs to the world too. Tap the <b>✦</b> button on the map to reveal the <b>borderlands</b> — a glowing gem sits between every pair of neighbours. Stand in (or next to) either territory and <b>found something new</b> there: a 🌀 new dimension, a ☁️ floating kingdom, a 🏞️ hidden valley, a 🕳️ underground civilisation, a 🌳 magical forest, a 🗼 enormous structure or a 🛤️ secret passage (an alternative route that only you and your allies can use).</p>
+<p>Each borderland holds up to three wonders and each costs 4⚡. These creations <b>expand the world around and between the keyboard — they never replace it</b>. The original geography is permanent.</p>
 
 <h2 id="text">💬 Play it over text</h2>
+<p class="noprint">The full, standalone guide lives on its own page: <a href="text-guide.html">Play Zeetapee over text →</a></p>
 <p>The app understands the same emoji language you would send in a text message. Type these into the ⌨️ <b>Text</b> panel — or send them to a friend and play entirely by SMS using the “Classic SMS rules” below.</p>
 <div class="ex">Player 1:  ➡️X
 Player 2:  ⬆️S

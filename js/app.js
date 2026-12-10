@@ -3,7 +3,9 @@
 import { createStore } from './store.js';
 import * as E from './engine.js';
 import * as D from './data.js';
-import { World3D } from './world3d.js';
+import { WorldMap } from './worldmap.js';
+import * as W from './world.js';
+import { renderSettings, prefs, applyPrefs } from './settings.js';
 import { Explore3D } from './explore3d.js';
 import { heroSelect } from './hero.js';
 import { entryPoint } from './local.js';
@@ -34,6 +36,7 @@ const setGuide = () => { try { localStorage.setItem('zp:guided', '1'); } catch {
 
 /* ---------------- boot & routing ---------------- */
 document.addEventListener('click', onActClick);
+applyPrefs();
 (async function boot() {
   try { store = await createStore(); }
   catch (e) { console.error(e); app.innerHTML = `<div class="splash"><div class="logo">ZEETAPEE</div><p>Couldn’t connect: ${esc(e.message)}<br><a href="manual.html">Read the manual</a> and play over text meanwhile.</p></div>`; return; }
@@ -44,7 +47,10 @@ document.addEventListener('click', onActClick);
 function route() {
   leaveGame();
   const m = location.hash.match(/^#\/c\/(.+)$/);
-  if (m) enterGame(decodeURIComponent(m[1])); else renderHome();
+  if (m) enterGame(decodeURIComponent(m[1]));
+  else if (location.hash === '#/settings') renderSettings({ app, store, toast, openGuide: guideSheet, esc });
+  else renderHome();
+  window.dispatchEvent(new Event('zp:ready'));
 }
 
 /* ---------------- sheets ---------------- */
@@ -65,21 +71,22 @@ function openSheet(title, html, { tall = false, onMount } = {}) {
 /* ================================================================== */
 function renderHome() {
   const online = store.kind === 'online';
-  app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('hero1.jpg')})"><div class="wrap">
-    <div class="brand"><div class="tl">The Last Key</div><h1 class="logo">ZEETAPEE</h1><p>Explore. Build. Reshape the world.</p></div>
-    <div class="card"><label class="f" style="margin-top:0">Your name</label><input id="nm" maxlength="16" placeholder="Wanderer" value="${esc(store.name)}" autocomplete="nickname">
+  app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('maps/continent-1600.webp')})"><div class="wrap">
+    <nav class="topnav"><span></span><a href="#/settings" class="gear" aria-label="Settings">⚙︎<b>Settings</b></a></nav>
+    <div class="brand"><div class="tl">The Last Key</div><h1 class="logo">ZEETAPEE</h1><div class="zp-line"><i>Z</i><u></u><em>26 territories · one journey</em><u></u><i>P</i></div></div>
+    <div class="card"><label class="f" style="margin-top:0">Your name</label><input id="nm" maxlength="16" placeholder="Wanderer" value="${esc(store.name)}" autocomplete="nickname" enterkeyhint="done">
       <div class="big-actions">
         <button class="bigbtn gold" id="bSolo"><span>🧙</span><b>Play Solo</b><small>You vs AI rivals · starts in seconds</small></button>
         <button class="bigbtn" id="bFriends"><span>👥</span><b>Play with Friends</b><small>Shared world · invite by code</small></button>
       </div>
-      <button class="btn ghost" id="bJoin" style="width:100%;margin-top:10px">🔑 Join a friend’s realm with a code</button>
-      <p class="mini ${online ? 'good' : 'muted'}" style="margin:10px 0 0;text-align:center">${online ? '● Online — realms are shared and always saved' : '◌ Local sandbox on this device. Add your Firebase config to play with friends online.'}</p></div>
+      <button class="btn ghost full" id="bJoin" style="margin-top:10px">🔑 Join a friend’s realm with a code</button>
+      <p class="mini ${online ? 'good' : 'muted'}" style="margin:12px 0 0;text-align:center">${online ? '● Online — realms are shared and always saved' : '◌ Local sandbox on this device. Add your Firebase config to play with friends online.'}</p></div>
     <div class="card"><h3>Your realms</h3><div id="camps" class="list"><small class="muted">Loading…</small></div></div>
-    <div class="footer"><a href="manual.html">📖 Manual &amp; text-play</a><a href="#" id="bGuide">❓ How to play</a>${online && store.isGuest ? '<a href="#" id="gsign">🔐 Save account</a>' : ''}</div>
+    <div class="footer"><a href="manual.html">📖 Manual</a><a href="text-guide.html">💬 Play over text</a><a href="#" id="bGuide">🎓 How to play</a>${online && store.isGuest ? '<a href="#" id="gsign">🔐 Save account</a>' : ''}</div>
   </div></div>`;
   store.listMine((arr) => {
     const el = $('#camps'); if (!el) return;
-    el.innerHTML = arr.length ? arr.map((c) => `<div class="camp" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl('races/' + ((D.RACES[c.race] || D.RACES.human).img))})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · code ${esc(c.code || '—')}</small></div><button class="x" data-forget="${esc(c.cid)}" aria-label="Remove from list">✕</button><span>▶</span></div>`).join('') : '<small class="muted">No realms yet — start one above. It takes 20 seconds.</small>';
+    el.innerHTML = arr.length ? arr.map((c) => `<div class="camp" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl((D.RACES[c.race] || D.RACES.human).img)})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · code ${esc(c.code || '—')}</small></div><button class="x" data-forget="${esc(c.cid)}" aria-label="Remove from list">✕</button><span>▶</span></div>`).join('') : '<small class="muted">No realms yet — start one above. It takes 20 seconds.</small>';
     el.querySelectorAll('.camp').forEach((n) => n.onclick = (e) => {
       const f = e.target.closest('[data-forget]');
       if (f) { e.stopPropagation(); if (confirm('Remove this realm from your list? (The realm itself is not deleted.)')) store.forget(f.dataset.forget); return; }
@@ -122,7 +129,7 @@ function createDialog(mode) {
       const name = $('#cn', b).value.trim() || `${store.name}’s Realm`; const bots = parseInt($('#bots', b).value, 10); const max = solo ? 1 + bots : parseInt($('#mx', b).value, 10);
       const goal = D.VICTORY[win].goals ? parseInt($('#tg', b).value, 10) : null; const cor = parseInt($('#cor', b).value, 10);
       closeSheet();
-      const race = await heroSelect({ campaign: name, players: 1 + bots, max, bg: assetUrl('hero2.jpg') });
+      const race = await heroSelect({ campaign: name, players: 1 + bots, max, bg: assetUrl('maps/celestial-1600.webp') });
       if (!race) return createDialog(mode);
       try {
         const cid = await store.createCampaign({ name, win, coronationMs: cor, goal, max, bots, mode, player: { name: store.name, color: D.PLAYER_COLORS[0], race } });
@@ -145,12 +152,12 @@ async function enterGame(cid) {
   let meta; try { meta = await store.getMeta(cid); } catch (e) { meta = null; }
   if (!meta) { app.innerHTML = `<div class="splash"><div class="logo">ZEETAPEE</div><p>That realm couldn’t be found.<br><a href="#/">← Back</a></p></div>`; return; }
   if (!(await store.isMember(cid))) {
-    app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('hero2.jpg')})"><div class="wrap"><div class="brand"><div class="tl">You are invited to</div><h1 class="logo" style="font-size:40px">${esc(meta.name)}</h1></div>
+    app.innerHTML = `<div class="home" style="--bgimg:url(${assetUrl('maps/celestial-1600.webp')})"><div class="wrap"><div class="brand"><div class="tl">You are invited to</div><h1 class="logo" style="font-size:40px">${esc(meta.name)}</h1></div>
       <div class="card"><label class="f" style="margin-top:0">Your name</label><input id="nm" maxlength="16" value="${esc(store.name)}" placeholder="Wanderer">
       <button class="btn gold" id="jn" style="width:100%;margin-top:12px">Choose your hero →</button><p class="footer"><a href="#/">← Back</a></p></div></div></div>`;
     $('#jn').onclick = async () => {
       const n = $('#nm').value.trim(); if (!n) return toast('Type your name first', 'bad'); store.setName(n);
-      const race = await heroSelect({ campaign: meta.name, players: 2, max: 4, bg: assetUrl('hero2.jpg') }); if (!race) return;
+      const race = await heroSelect({ campaign: meta.name, players: 2, max: 4, bg: assetUrl('maps/celestial-1600.webp') }); if (!race) return;
       try { await store.join(cid, { name: n, color: D.PLAYER_COLORS[Math.floor(Math.random() * D.PLAYER_COLORS.length)], race }); } catch (e) { return toast(e.message, 'bad'); }
       route();
     };
@@ -158,7 +165,9 @@ async function enterGame(cid) {
   }
   G = { cid, st: null, sel: null, sheetId: null, arg: null, chat: [], lastLog: -1, tab: 'chat', lastText: '', ticking: false, view: 'map', near: null, nearList: [], arrive: null };
   buildGameDom();
-  world = new World3D($('#stage'), { onPick: (k) => select(k) });
+  world = new WorldMap($('#stage'), { onPick: (k) => select(k), onBetween: (id) => { G.arg = id; showSheet('between'); }, style: prefs().map });
+  world.onStyle = (id) => prefs({ map: id });
+  world.setFrontier(!!prefs().frontier); world.onFrontier = (on) => prefs({ frontier: on });
   G.unsub = store.subscribe(cid, { state: onState, chat: (c) => { G.chat = c; if (G.sheetId === 'chat') refreshChat(); }, error: (e) => toast('Sync error: ' + (e.message || e), 'bad') });
   G.timer = setInterval(tick, 1000);
   window.__zp = { get st() { return G && G.st; }, get world() { return world; }, get ex() { return ex; }, store, get G() { return G; }, E, D }; // handy for debugging in the console
@@ -229,9 +238,15 @@ function onState(st) {
     G.lastLog = maxI;
   }
   const np = p.pos;
-  if (!first && prevPos && prevPos !== np) { world.focus(np); if (G.view === 'explore' && ex) reloadExplore(G.arrive); G.arrive = null; }
+  if (!first && prevPos && prevPos !== np) { arrivalCard(np); world.focus(np); if (G.view === 'explore' && ex) reloadExplore(G.arrive); G.arrive = null; }
   else if (G.view === 'explore' && ex) ex.update(st, store.now());
   renderAll();
+}
+function arrivalCard(k) {
+  const w = W.WORLD[k]; if (!w) return; const old = $('.arrive'); if (old) old.remove();
+  const el = document.createElement('div'); el.className = 'arrive';
+  el.innerHTML = `<i style="background-image:url(${assetUrl(W.territoryThumb(k))})"></i><div><small>You arrive in</small><b>${esc(E.regionName(G.st, k))}</b><em>${esc(w.tag)}</em></div>`;
+  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 3200); setTimeout(() => el.remove(), 3800);
 }
 function pushFeed(m) { const f = $('#feed'); if (!f) return; const d = document.createElement('div'); d.textContent = m; f.appendChild(d); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => d.remove(), 9000); }
 
@@ -328,7 +343,8 @@ async function doAct(action) {
   const p = me(); const txt = actionText(action, p);
   const r = await store.act(G.cid, action);
   if (!r.ok) { toast(r.error, 'bad'); return r; }
-  if (action.a !== 'mode' && action.a !== 'tick' && action.a !== 'pos' && action.a !== 'seen') { G.lastText = txt || G.lastText; toast(r.msg, 'good'); }
+  if (action.a === 'move') { /* the arrival card announces it */ }
+  else if (action.a !== 'mode' && action.a !== 'tick' && action.a !== 'pos' && action.a !== 'seen') { G.lastText = txt || G.lastText; toast(r.msg, 'good'); }
   else if (action.a === 'mode') toast(r.msg, 'good');
   return r;
 }
@@ -382,7 +398,8 @@ function refreshHighlights() {
 }
 function poiSummary(r) { return (r.po || []).map((x) => { const i = D.poiInfo(x); return `<span class="tag">${i.e} ${esc(i.n)}</span>`; }).join(''); }
 function renderTilePanel() {
-  const el = $('#tilep'); const k = G.sel; if (!k || G.view !== 'map') { el.innerHTML = ''; return; }
+  const el = $('#tilep'); const k = G.sel; $('#game').classList.toggle('tile', !!(k && G.view === 'map'));
+  if (!k || G.view !== 'map') { el.innerHTML = ''; return; }
   const st = G.st, p = me(), r = st.regions[k], T = D.TERRAIN[r.t]; const dd = D.dist(p.pos, k);
   const here = Object.values(st.players).filter((q) => q.pos === k);
   const own = E.regionOwner(st, k);
@@ -402,9 +419,10 @@ function renderTilePanel() {
   if (dd >= 1 && dd <= 2 && k !== D.START) acts.push(`<button class="btn ghost" id="bUnleash">🐉 Unleash a beast</button>`);
   const portals = (kk) => st.regions[kk].st.some((s) => (D.STRUCTS[s.k] || {}).portal && E.isAlly(st, s.by, p.id));
   if (k !== p.pos && portals(k) && portals(p.pos)) acts.push(`<button class="btn" data-a="${aj({ a: 'portal', to: k })}">🚪 Portal · 1⚡</button>`);
-  el.innerHTML = `<div class="tilep"><h4><span>${T.e} ${esc(E.regionName(st, k))} <small class="muted">· key ${k} · ${T.n}</small></span><button class="x" id="tpX" aria-label="Close">✕</button></h4>
-    ${r.dc ? `<p>📜 “${esc(r.dc)}”</p>` : ''}<p class="muted mini">${own ? 'Ruled by ' + esc(ownerName(st, own)) + ' · ' : ''}${r.st.length}/4 buildings</p>
-    <div class="tags">${tags || '<span class="muted mini">Open land.</span>'}</div><div class="acts">${acts.join('')}</div></div>`;
+  const wd = W.WORLD[k];
+  el.innerHTML = `<div class="tilep"><div class="tp-art" style="background-image:linear-gradient(180deg,rgba(10,9,24,0) 30%,rgba(10,9,24,.92)),url(${assetUrl(W.territoryArt(k))})"><button class="x" id="tpX" aria-label="Close">✕</button><b class="tp-k">${k}</b><h4>${esc(E.regionName(st, k))}</h4><small>${T.e} ${T.n}${r.t !== wd.terrain ? ' · reshaped' : ''} · ${esc(wd.tag)}</small></div>
+    <div class="tp-b">${r.dc ? `<p>📜 “${esc(r.dc)}”</p>` : `<p class="muted mini lore">${esc(wd.lore)}</p>`}<p class="muted mini">${own ? 'Ruled by ' + esc(ownerName(st, own)) + ' · ' : ''}${r.st.length}/4 buildings</p>
+    <div class="tags">${tags || '<span class="muted mini">Open land.</span>'}</div><div class="acts">${acts.join('')}</div></div></div>`;
   $('#tpX').onclick = () => { G.sel = null; renderTilePanel(); refreshHighlights(); };
   const en = $('#bEnter'); if (en) en.onclick = () => enterExplore();
   const m = $('#bMagicHere'); if (m) m.onclick = () => showSheet('magic');
@@ -490,7 +508,7 @@ function setupJoystick() {
 /* ================================================================== */
 /*                              SHEETS                                */
 /* ================================================================== */
-const LIVE = new Set(['move', 'build', 'magic', 'army', 'summon', 'allies', 'more', 'village', 'place', 'journal', 'energy']);
+const LIVE = new Set(['between', 'move', 'build', 'magic', 'army', 'summon', 'allies', 'more', 'village', 'place', 'journal', 'energy']);
 function showSheet(id) { G.sheetId = id; renderSheet(); }
 function refreshLiveSheet() { if (G && G.sheetId && LIVE.has(G.sheetId) && !document.activeElement.matches('input,select,textarea')) renderSheet(); }
 
@@ -504,6 +522,15 @@ const banner = (art, title, sub) => art ? `<div class="banner-art" style="backgr
 const actBtn = (act, label, cls = 'btn gold', close = true) => { const pr = preview(act); const bad = pr && !pr.ok; return `<button class="${cls} full" ${bad ? 'disabled' : ''} data-a="${aj(act)}" ${close ? 'data-close-after' : ''}>${label}</button><div class="pvrow">${previewLine(pr)}</div>`; };
 
 const sheets = {
+  between: (st, p) => {
+    const id = G.arg; const pr = W.betweenPair(id) || ['?', '?']; const sites = (st.between && st.between[id]) || [];
+    const near = pr.some((k) => D.dist(p.pos, k) <= 1);
+    const list = sites.map((x) => `<div class="it"><span style="font-size:26px">${x.e || '✦'}</span><div class="grow"><b>${esc(x.n)}</b><br><small class="muted">${esc((W.SITE_KINDS[x.k] || {}).n || '')} · founded by ${esc(ownerName(st, x.by))}${x.d ? ' · “' + esc(x.d) + '”' : ''}</small></div></div>`).join('');
+    const kinds = Object.entries(W.SITE_KINDS).map(([k, v]) => { const act = { a: 'found', between: id, kind: k }; const pv = preview(act); return `<button class="card-btn" ${pv && !pv.ok ? 'disabled' : ''} data-found="${k}"><span class="big">${v.e}</span><b>${esc(v.n)}</b><small>${pv && pv.ok ? previewLine(pv) : esc((pv && pv.error || v.d).slice(0, 60))}</small></button>`; }).join('');
+    return { title: '✦ The Borderland', tall: true, html: `<p class="muted" style="margin-top:0"><b>${esc(E.regionName(st, pr[0]))}</b> ↔ <b>${esc(E.regionName(st, pr[1]))}</b><br>The space between territories is part of the world. Found something new here — it <b>expands</b> the map; the original 26 never change. (${sites.length}/${W.SITE_CAP} sites)</p>
+      ${list ? `<div class="list">${list}</div>` : ''}${near && sites.length < W.SITE_CAP ? `<h4 class="sh">Found something</h4><label class="f" style="margin-top:0">Name it</label><input id="fn" maxlength="24" placeholder="e.g. The Glass Meridian"><label class="f">A line of lore (optional)</label><input id="ft" maxlength="80" placeholder="Who lives there? What does it want?"><div class="grid" style="margin-top:10px">${kinds}</div>` : `<p class="muted">${near ? 'This borderland is full.' : 'Travel to one of these two territories to found something here.'}</p>`}`,
+      mount: (b) => b.querySelectorAll('[data-found]').forEach((x) => x.onclick = async () => { const r = await doAct({ a: 'found', between: id, kind: x.dataset.found, name: $('#fn', b).value, text: $('#ft', b).value }); if (r && r.ok) { if (world) world.fx(pr[0], 'found'); closeSheet(); } }) };
+  },
   more: () => ({ title: 'More', html: `<div class="grid">${[['🔮', 'Magic', 'magic'], ['🛡️', 'Army', 'army'], ['🐉', 'Summon', 'summon'], ['📜', 'Journal', 'journal'], ['📖', 'Chronicle', 'chronicle'], ['👤', 'Profile', 'profile'], ['✍️', 'Forge', 'forge'], ['🤝', 'Allies', 'allies'], ['⌨️', 'Text play', 'text'], ['🪤', 'Ambush', 'ambush'], ['🔄', 'My realms', 'realms'], ['❓', 'How to play', 'guide']].map(([e, l, id]) => `<button class="card-btn" data-go="${id}"><span class="big">${e}</span><b>${l}</b></button>`).join('')}</div>`,
     mount: (b) => b.querySelectorAll('[data-go]').forEach((x) => x.onclick = () => { const g = x.dataset.go; if (g === 'ambush') { closeSheet(); doAct({ a: 'ambush' }); } else if (g === 'guide') { closeSheet(); guideSheet(); } else showSheet(g); }) }),
 
@@ -718,7 +745,7 @@ const sheets = {
 
   realms: () => ({ title: '🔄 My realms', html: '<div id="rl" class="list"><small class="muted">Loading…</small></div><button class="btn ghost full" style="margin-top:10px" id="rlHome">🏠 Back to lobby</button>', mount: (b) => {
     $('#rlHome', b).onclick = () => { location.hash = '#/'; };
-    store.listMine((arr) => { const el = $('#rl'); if (!el) return; el.innerHTML = arr.map((c) => `<div class="camp ${c.cid === G.cid ? 'cur' : ''}" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl('races/' + ((D.RACES[c.race] || D.RACES.human).img))})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · ${esc(c.code || '')}</small></div><span>${c.cid === G.cid ? '●' : '▶'}</span></div>`).join(''); el.querySelectorAll('.camp').forEach((n) => n.onclick = () => { closeSheet(); location.hash = '#/c/' + encodeURIComponent(n.dataset.cid); }); });
+    store.listMine((arr) => { const el = $('#rl'); if (!el) return; el.innerHTML = arr.map((c) => `<div class="camp ${c.cid === G.cid ? 'cur' : ''}" data-cid="${esc(c.cid)}"><i class="av" style="background-image:url(${assetUrl((D.RACES[c.race] || D.RACES.human).img)})"></i><div class="grow"><b>${esc(c.name)}</b><br><small>${c.mode === 'solo' ? 'Solo' : 'Shared'} · ${esc(c.code || '')}</small></div><span>${c.cid === G.cid ? '●' : '▶'}</span></div>`).join(''); el.querySelectorAll('.camp').forEach((n) => n.onclick = () => { closeSheet(); location.hash = '#/c/' + encodeURIComponent(n.dataset.cid); }); });
   } }),
 
   digest: (st, p) => {
@@ -732,7 +759,7 @@ const sheets = {
       ${st.legends.length ? '<b>🏆 Legends</b>' + st.legends.slice().reverse().map((l) => `<div class="logline">Era ${l.era}: <b style="color:${l.color}">${esc(l.name)}</b> ${(D.RACES[l.race] || {}).e || ''}</div>`).join('') : ''}</div>
     <div class="card"><b>The rules of the world</b><p class="muted" style="font-size:14px;margin:4px 0">You can try almost anything. Each action must be <b>possible</b> (terrain, ownership), <b>in reach</b> (your key or a neighbor; close enough to touch), and <b>affordable</b> (⚡ + resources). Buttons show the exact cost first, and say why when something isn’t allowed.</p></div>
     <div class="grid" style="margin-top:6px"><button class="card-btn" data-go="energy"><span class="big">⚡</span><b>Energy & modes</b></button><button class="card-btn" data-go="chronicle"><span class="big">📖</span><b>Chronicle</b></button><button class="card-btn" data-go="realms"><span class="big">🔄</span><b>My realms</b></button><button class="card-btn" data-go="text"><span class="big">⌨️</span><b>Text play</b></button></div>
-    <div class="row" style="margin-top:10px"><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="manual.html" target="_blank">📖 Manual</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/">🏠 Lobby</a></div>`,
+    <div class="row" style="margin-top:10px"><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/settings">⚙︎ Settings</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="manual.html" target="_blank">📖 Manual</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/">🏠 Lobby</a></div>`,
     mount: (b) => {
       const link = location.href.split('#')[0] + '#/c/' + encodeURIComponent(G.cid);
       $('#mCopy', b).onclick = async () => { try { await navigator.clipboard.writeText(`Join my Zeetapee realm! Code ${st.set.code}\n${link}`); toast('Invite copied ✔', 'good'); } catch { toast(link); } };
@@ -745,7 +772,7 @@ const sheets = {
 function guideSheet() {
   const goal = G && G.st ? G.st.set.win : 'race';
   const slides = [
-    ['🗺️', 'Two layers, one world', 'The <b>map</b> is where you choose where to go. Tap <b>🌲 Explore</b> to walk around <i>inside</i> a territory — find villages, caves, ruins, monsters and secret paths.'],
+    ['🗺️', 'Two layers, one world', 'The <b>map</b> shows the 26 permanent territories of the original landscape — three rows, just like your keyboard. Pick where to go. Tap <b>🌲 Explore</b> to walk around <i>inside</i> a territory — find villages, caves, ruins, monsters and secret paths.'],
     ['🎯', 'Your goal', goal === 'race' ? `Be first to the <b>Last Key (${D.GOAL})</b> and hold it. The line at the top of the screen always tells you the next thing to do.` : goal === 'conquest' ? 'Rule enough territories. Claim land with a 🚩 banner or build a castle. The top line tracks your progress.' : goal === 'renown' ? 'Earn ⭐ renown by exploring, fighting and building. The top line tracks your progress.' : 'No ending — build, explore and reshape the world with friends.'],
     ['🧭', 'Travel', 'Tap <b>Travel</b> and pick a direction. Each step costs a little ⚡ energy; mountains and swamps cost more. You can also tap any key on the map.'],
     ['🕹️', 'Explore', 'Drag the stick to walk, drag the screen to look around. Walk up to something and the <b>big button</b> does the right thing: chop, mine, talk, fight, build. Walk to a glowing archway to cross into the next territory.'],

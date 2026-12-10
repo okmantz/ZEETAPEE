@@ -1,0 +1,8 @@
+HOW TO APPLY (then delete this file)
+1. Copy everything in this zip over your repo (same paths).
+2. Delete these old files from the repo — they are replaced:
+     js/world3d.js
+     assets/races/            (whole folder)
+     assets/hero1.jpg
+     assets/hero2.jpg
+3. Commit and push. GitHub Pages serves it as-is (no build step).

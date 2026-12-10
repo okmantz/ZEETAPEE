@@ -15,6 +15,7 @@ import {
 } from './data.js';
 import { genLocal, near, rng as seededRng } from './local.js';
 import * as CRE from './creation.js';
+import { WORLD, SITE_KINDS, SITE_CAP, SITE_AP, betweenPair } from './world.js';
 
 export class GameError extends Error {}
 const fail = (m) => { throw new GameError(m); };
@@ -61,8 +62,7 @@ export function structDef(st, k) {
 }
 export function regionName(st, key) {
   const r = st.regions[key]; if (r && r.n) return r.n;
-  if (key === START) return 'Gatehold';
-  if (key === GOAL) return 'The Last Key';
+  if (WORLD[key]) return WORLD[key].name;   // the 26 original territories keep their permanent names
   return genName(st.seed, key, r ? r.t : 'meadow');
 }
 
@@ -88,17 +88,9 @@ export function newCampaign({ name, seed, win = 'race', coronationMs = 600000, g
     set: { win, coronationMs, goal: goal || (VICTORY[win] || {}).def || 0, mode, host, locked: false }, created: now, players: {}, regions: {}, bestiary: {},
     allies: {}, prop: {}, crown: null, legends: [], log: [], hist: [], passes: [], nid: 1, wt: now,
   };
-  const bag = ['meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'forest', 'forest', 'forest', 'forest',
-    'mountain', 'mountain', 'mountain', 'swamp', 'swamp', 'desert', 'desert', 'tundra', 'tundra', 'water', 'water'];
-  for (const k of KEYS) {
-    const t = k === START ? 'meadow' : k === GOAL ? 'mountain' : pick(st, bag);
-    st.regions[k] = { t, st: [], mon: [], n: null, dc: null, po: [] };
-  }
-  let guard = 0;
-  while (!pathExists(st.regions) && guard++ < 50) {
-    const w = KEYS.filter((k) => st.regions[k].t === 'water');
-    st.regions[pick(st, w)].t = 'meadow';
-  }
+  // THE ORIGINAL LANDSCAPE: every campaign shares the same 26 permanent territories (see js/world.js).
+  for (const k of KEYS) st.regions[k] = { t: WORLD[k].terrain, st: [], mon: [], n: null, dc: null, po: [] };
+  st.between = {};
   seedMonsters(st, 6);
   seedWorld(st);
   log(st, null, 'info', null, `🌍 The realm of ${st.name} awakens. ${win === 'race' ? `Race to ${GOAL}!` : (VICTORY[win] || {}).d || ''}`, now);
@@ -165,6 +157,7 @@ function seedWorld(st) {
 
 /** Upgrade older saves (v1 campaigns) in place. Cheap when already current. */
 export function ensureState(st, now = Date.now()) {
+  if (!st.between) st.between = {};
   if (st.v >= 2 && st.poSeeded) return st;
   st.v = 2; st.passes = st.passes || []; st.hist = st.hist || []; st.set = st.set || {};
   if (st.set.goal === undefined) st.set.goal = (VICTORY[st.set.win] || {}).def || 0;
@@ -602,6 +595,28 @@ export function previewAction(st, uid, act, now = Date.now()) {
   return { ok: true, ap: Math.max(0, Math.round((ap0 - p1.ap) * 100) / 100), cost, msg: r.msg };
 }
 
+/* ---------- the in-between: found something new in the borderlands between two original territories ---------- */
+function doFound(st, p, act, now) {
+  const id = String(act.between || '').toUpperCase().replace(/[^A-Z]/g, '');
+  const pair = betweenPair(id) || betweenPair(id.split('').reverse().join(''));
+  if (!pair) fail('Choose a borderland between two neighbouring territories.');
+  const kind = SITE_KINDS[act.kind]; if (!kind) fail('What do you want to found?');
+  if (!pair.some((k) => dist(p.pos, k) <= 1)) fail(`Too far — stand in, or next to, ${pair[0]} or ${pair[1]} first.`);
+  const sid = pair[0] + pair[1];
+  const slot = (st.between[sid] = st.between[sid] || []);
+  if (slot.length >= SITE_CAP) fail('This borderland is already full of wonders — try another.');
+  spend(p, SITE_AP);
+  const name = cleanText(act.name, 24) || kind.n;
+  const text = cleanText(act.text, 80);
+  const site = { id: 's' + st.nid++, k: act.kind, n: name, e: kind.e, by: p.id, t: now, d: text || null };
+  slot.push(site);
+  if (act.kind === 'passage') st.passes.push({ a: pair[0], b: pair[1], k: { [p.id]: 1 }, n: name, sp: 'secret', site: site.id });
+  const msg = `${kind.e} ${p.name} founds ${name} between ${regionName(st, pair[0])} and ${regionName(st, pair[1])}.`;
+  log(st, p.id, 'found', pair[0], msg, now);
+  hist(st, 'found', msg, pair[0], now);
+  return `${kind.e} ${name} now exists between ${pair[0]} and ${pair[1]} — the original map is untouched; the world just grew.`;
+}
+
 function targetKey(st, p, act, maxDist = 1) {
   const key = String(act.key || p.pos).toUpperCase();
   if (!POS[key]) fail(`There is no key "${act.key}".`);
@@ -734,6 +749,7 @@ function run(st, p, act, now) {
       hist(st, 'decree', `${p.name} named ${p.pos} “${regionName(st, p.pos)}”.`, p.pos, now);
       return 'Decree etched into the land.';
     }
+    case 'found': return doFound(st, p, act, now);
     case 'ally': {
       const o = st.players[act.to]; if (!o || o.id === p.id) fail('Choose another player.');
       if (isAlly(st, p.id, o.id)) fail('You are already allies.');

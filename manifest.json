@@ -1,11 +1,11 @@
 {
   "name": "Zeetapee: The Last Key",
   "short_name": "Zeetapee",
-  "description": "Infinite paths. Only one victor.",
+  "description": "26 original territories. Infinite possibilities within them. One journey from Z to P.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0d1230",
-  "theme_color": "#0d1230",
+  "background_color": "#0a0919",
+  "theme_color": "#0a0919",
   "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

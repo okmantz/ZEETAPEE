@@ -96,7 +96,7 @@ export const SPELLS = {
 /* ---------------------------------------------------------------- */
 export const RACES = {
   elf: {
-    n: 'Elf', e: '🧝', img: 'elf.jpg', color: '#7bd88f', short: 'Graceful, wise, and connected to magic.',
+    n: 'Elf', e: '🧝', img: 'heroes/elf.webp', color: '#7bd88f', short: 'Graceful, wise, and connected to magic.',
     d: 'Graceful, magical, exceptional archers. Long lifespans and strong connections to nature.',
     role: 'Archer · Nature scout',
     perks: ['🏹 Archers hit 30% harder', '🌲 Forests cost 1 less to cross', '🔍 Keen eyes: +25% to find secrets', '🪵 +25% wood harvested'],
@@ -104,7 +104,7 @@ export const RACES = {
     start: { res: { wood: 10, mana: 10 }, army: { archer: 2 } },
   },
   human: {
-    n: 'Human', e: '🧑', img: 'human.jpg', color: '#6fa8ff', short: 'Adaptable, resilient, and ambitious.',
+    n: 'Human', e: '🧑', img: 'heroes/human.webp', color: '#6fa8ff', short: 'Adaptable, resilient, and ambitious.',
     d: 'Adaptable warriors, diplomats, builders, and explorers.',
     role: 'Builder · Diplomat',
     perks: ['🏗️ Buildings cost 10% less', '🪙 +10% of everything you gather', '🤝 Best trade rates', '⚔️ +5% army strength'],
@@ -112,7 +112,7 @@ export const RACES = {
     start: { res: { gold: 20 }, army: { soldier: 1 } },
   },
   dwarf: {
-    n: 'Dwarf', e: '🧔', img: 'dwarf.jpg', color: '#e0a15a', short: 'Stout, skilled, and unbreakable.',
+    n: 'Dwarf', e: '🧔', img: 'heroes/dwarf.webp', color: '#e0a15a', short: 'Stout, skilled, and unbreakable.',
     d: 'Master craftsmen, miners, engineers, and heavily armored warriors.',
     role: 'Miner · Engineer · Tank',
     perks: ['⛰️ Mountains cost 1 less to cross', '🪨 +50% stone mined', '🛡️ Army +15% health', '🧱 Your buildings have +30% health'],
@@ -120,7 +120,7 @@ export const RACES = {
     start: { res: { stone: 20 }, army: { soldier: 1 } },
   },
   tiefling: {
-    n: 'Tiefling', e: '😈', img: 'tiefling.jpg', color: '#ff6a5c', short: 'Cursed, clever, and fearless.',
+    n: 'Tiefling', e: '😈', img: 'heroes/tiefling.webp', color: '#ff6a5c', short: 'Cursed, clever, and fearless.',
     d: 'Horned descendants of ancient magical bloodlines. Powerful spellcasters with mysterious origins.',
     role: 'Spellcaster',
     perks: ['🔮 Spells cost 25% less mana', '🧙 Mages hit 30% harder', '✨ Start with +30 mana', '🌋 Shrines make extra mana'],
@@ -128,7 +128,7 @@ export const RACES = {
     start: { res: { mana: 30 }, army: { mage: 1 } },
   },
   dragonborn: {
-    n: 'Dragonborn', e: '🐲', img: 'dragonborn.jpg', color: '#e6c34a', short: 'Powerful, proud, and draconic.',
+    n: 'Dragonborn', e: '🐲', img: 'heroes/dragonborn.webp', color: '#e6c34a', short: 'Powerful, proud, and draconic.',
     d: 'Ancient dragon-blooded warriors with elemental abilities.',
     role: 'Elemental warrior',
     perks: ['🔥 +12% army strength (draconic breath)', '🐉 Dragons & phoenixes cost 40% less', '⚔️ Knights hit 20% harder', '🛡️ Army +5% health'],
@@ -136,7 +136,7 @@ export const RACES = {
     start: { res: { gold: 10, mana: 10 }, army: { knight: 1 } },
   },
   halfling: {
-    n: 'Halfling', e: '🍀', img: 'halfling.jpg', color: '#b9d96c', short: 'Quick, lucky, and resourceful.',
+    n: 'Halfling', e: '🍀', img: 'heroes/halfling.webp', color: '#b9d96c', short: 'Quick, lucky, and resourceful.',
     d: 'Small, resourceful adventurers with exceptional luck and stealth.',
     role: 'Scout · Forager',
     perks: ['👣 Every step costs 1 less energy', '🍀 +15% of everything you gather', '🔍 +15% to find secrets', '🪤 Enemy ambushes against you often fail'],
@@ -144,7 +144,7 @@ export const RACES = {
     start: { res: { gold: 10, wood: 8, stone: 6, mana: 6 }, army: {} },
   },
   drow: {
-    n: 'Drow', e: '🕷️', img: 'drow.jpg', color: '#9a8cff', short: 'Underground kingdoms, shadow magic, stealth.',
+    n: 'Drow', e: '🕷️', img: 'heroes/drow.webp', color: '#9a8cff', short: 'Underground kingdoms, shadow magic, stealth.',
     d: 'Underground kingdoms, shadow magic, stealth.',
     role: 'Shadow assassin',
     perks: ['🪤 Ambushes are free and hit twice as hard', '🕳️ +35% to find secrets and hidden passes', '🌑 Swamps & tundra cost 1 less', '🧙 Mages hit 10% harder'],
@@ -152,7 +152,7 @@ export const RACES = {
     start: { res: { mana: 15 }, army: { archer: 1, mage: 1 } },
   },
   orc: {
-    n: 'Orc', e: '👹', img: 'orc.jpg', color: '#8bc34a', short: 'Powerful warriors, tribal kingdoms, resilience.',
+    n: 'Orc', e: '👹', img: 'heroes/orc.webp', color: '#8bc34a', short: 'Powerful warriors, tribal kingdoms, resilience.',
     d: 'Powerful warriors, tribal kingdoms, resilience.',
     role: 'Brute warlord',
     perks: ['🛡️ Soldiers & knights hit 30% harder', '❤️ Army +20% health', '🩸 Lose 25% fewer troops in defeat', '⛺ Barracks cost half'],

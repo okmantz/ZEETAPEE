@@ -92,11 +92,11 @@ const quiet = (st, k) => { st.regions[k].mon = []; };
 // ---------- 8. victory modes ----------
 {
   const st = E.newCampaign({ name: 'C', seed: 5, win: 'conquest', goal: 3, now: T0 }); E.addPlayer(st, 'a', 'Ann', '#f00', T0); const p = st.players.a; rich(p);
-  const ks = KEYS.filter((k) => st.regions[k].t === 'meadow' && k !== START && !st.regions[k].po.length).slice(0, 3);
+  const ks = KEYS.filter((k) => k !== START && k !== GOAL && !st.regions[k].po.length && !st.regions[k].mon.length).slice(0, 3);
   for (const k of ks) { quiet(st, k); p.pos = k; E.applyAction(st, 'a', { a: 'build', kind: 'banner' }, T0 + 10); }
   ok(st.legends.length === 1 && st.legends[0].how === 'conquest', 'conquest victory (3 territories) crowns Ann'); ok(st.set.win === 'sandbox', 'the world carries on as a sandbox afterwards');
   const s2 = E.newCampaign({ name: 'R', seed: 6, win: 'renown', goal: 5, now: T0 }); E.addPlayer(s2, 'a', 'Ann', '#f00', T0); const q = s2.players.a; rich(q);
-  const k2 = KEYS.find((k) => s2.regions[k].t === 'meadow' && k !== START && !s2.regions[k].po.length); quiet(s2, k2); q.pos = k2; E.applyAction(s2, 'a', { a: 'build', kind: 'castle' }, T0 + 10); E.applyAction(s2, 'a', { a: 'build', kind: 'tower' }, T0 + 11); E.applyAction(s2, 'a', { a: 'build', kind: 'farm' }, T0 + 12);
+  const k2 = KEYS.find((k) => k !== START && s2.regions[k].t === 'meadow' && !s2.regions[k].po.some((x) => x.k === 'stronghold')) || 'S'; quiet(s2, k2); q.pos = k2; E.applyAction(s2, 'a', { a: 'build', kind: 'castle' }, T0 + 10); E.applyAction(s2, 'a', { a: 'build', kind: 'tower' }, T0 + 11); E.applyAction(s2, 'a', { a: 'build', kind: 'farm' }, T0 + 12);
   ok((q.renown || 0) >= 5 || s2.legends.length === 1, 'renown accumulates from building');
 }
 // ---------- 9. long simulation stays small, valid and deterministic ----------
@@ -113,5 +113,17 @@ const quiet = (st, k) => { st.regions[k].mon = []; };
 {
   const st = mk(); E.addPlayer(st, 'a', 'Ann', '#f00', T0); st.players.a.ap = 50;
   for (const [t, a] of [['🚩', 'build'], ['❄️X', 'spell'], ['delve', 'delve'], ['trade 10 wood gold', 'trade'], ['🔍', 'search'], ['quest', 'quest']]) { const r = E.parseCommand(t, st, 'a'); ok(r.act && r.act.a === a, `text command “${t}” → ${a}`); }
+}
+// ---------- 10. the original landscape is permanent; the in-between grows ----------
+{
+  const st = mk(); E.addPlayer(st, 'a', 'Ann', '#f00', T0, { race: 'human' }); const p = st.players.a; rich(p);
+  const before = JSON.stringify(KEYS.map((k) => [k, st.regions[k].t]));
+  ok(KEYS.length === 26 && st.regions.G.t === 'meadow' && st.regions.H.t === 'swamp' && E.regionName(st, 'P') === 'The Last Key', '26 permanent territories with fixed identities');
+  ok(JSON.stringify(KEYS.map((k) => [k, mk().regions[k].t])) === before, 'every campaign shares the same landscape');
+  const far = E.applyAction(st, 'a', { a: 'found', between: 'PO', kind: 'floating' }, T0 + 5); ok(!far.ok && /far/i.test(far.error), 'must stand near the borderland to found there');
+  const r = E.applyAction(st, 'a', { a: 'found', between: 'XZ', kind: 'valley', name: 'Quiet Vale' }, T0 + 6); ok(r.ok && st.between.ZX.length === 1 && st.between.ZX[0].n === 'Quiet Vale', 'found a hidden valley between Z and X');
+  ok(JSON.stringify(KEYS.map((k) => [k, st.regions[k].t])) === before, 'founding never alters the original territories');
+  const ps = E.applyAction(st, 'a', { a: 'found', between: 'ZX', kind: 'passage', name: 'Moonstair' }, T0 + 7); ok(ps.ok && st.passes.some((q) => q.n === 'Moonstair'), 'a secret passage becomes a route');
+  p.ap = 100; E.applyAction(st, 'a', { a: 'found', between: 'ZX', kind: 'forest' }, T0 + 8); const full = E.applyAction(st, 'a', { a: 'found', between: 'ZX', kind: 'colossus' }, T0 + 9); ok(!full.ok, 'a borderland holds at most three wonders');
 }
 console.log(fails ? `\n${fails} FAILURES` : '\nALL SCENARIOS OK'); process.exit(fails ? 1 : 0);

@@ -2,23 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zeetapee: The Last Key</title>
-<meta name="description" content="Infinite paths. Only one victor. A multiplayer fantasy realm built on your keyboard — play in 5-minute bursts or weekend-long sagas.">
-<meta name="theme-color" content="#0d1230">
+<meta name="description" content="26 original territories. Infinite possibilities within them. One journey from Z to P. A multiplayer fantasy realm built on your keyboard.">
+<meta name="theme-color" content="#0b0a1f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- fonts load without blocking: the page is fully usable with the fallbacks if they are slow or offline -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/premium.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
-<div id="app"><div class="splash"><div class="logo">ZEETAPEE</div><p>Waking the realm…</p></div></div>
+<div id="app"></div>
 <div id="toasts"></div>
-<noscript>Zeetapee needs JavaScript. You can still play over text — see <a href="manual.html">the manual</a>.</noscript>
+
+<!-- THE GATE: pure HTML + CSS, so the title screen always appears instantly, even before any script runs. -->
+<div id="gate" role="dialog" aria-label="Zeetapee: The Last Key">
+  <div class="g-sky"></div><div class="g-stars"></div><div class="g-aurora"></div>
+  <div class="g-land"></div>
+  <div class="g-motes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="g-in">
+    <p class="g-pre">A realm begins at <b>Z</b></p>
+    <h1 class="g-title"><span>ZEETAPEE</span></h1>
+    <p class="g-sub">The Last Key</p>
+    <div class="g-rule"><i>Z</i><u></u><s>✦</s><u></u><i>P</i></div>
+    <p class="g-vow">Twenty-six lands. One journey.<br>Every road ends at the Last Key.</p>
+    <button id="gEnter" class="g-btn" disabled><span id="gLbl">Awakening the realm…</span></button>
+    <p class="g-note" id="gNote"></p>
+  </div>
+  <a class="g-foot" href="manual.html">Manual</a><a class="g-foot r" href="text-guide.html">Play over text</a>
+</div>
+
+<noscript><div class="ns">Zeetapee needs JavaScript for the full realm. You can still play over text — see <a href="text-guide.html">the text guide</a> or <a href="manual.html">the manual</a>.</div></noscript>
+
+<script>
+// Gate controller + safety net. Never leaves the player staring at a frozen screen.
+(function () {
+  var gate = document.getElementById('gate'), btn = document.getElementById('gEnter'), lbl = document.getElementById('gLbl'), note = document.getElementById('gNote');
+  var ready = false, failed = false;
+  function fail(msg) {
+    if (ready || failed) return; failed = true;
+    lbl.textContent = 'Try again'; btn.disabled = false; btn.classList.add('retry');
+    note.innerHTML = 'The realm could not wake (' + String(msg).replace(/[<>&]/g, '') + '). Check your connection, then try again — or <a href="text-guide.html">play over text</a>.';
+    btn.onclick = function () { location.reload(); };
+  }
+  window.addEventListener('error', function (e) { fail(e.message || 'script error'); });
+  window.addEventListener('unhandledrejection', function (e) { fail((e.reason && e.reason.message) || 'startup error'); });
+  window.addEventListener('zp:ready', function () {
+    if (failed) return; ready = true; lbl.textContent = 'Enter the realm'; btn.disabled = false; btn.classList.add('go'); note.textContent = '';
+    btn.onclick = function () { gate.classList.add('out'); try { sessionStorage.setItem('zp:gate', '1'); } catch (e) {} setTimeout(function () { gate.remove(); }, 1100); };
+    var seen = false; try { seen = sessionStorage.getItem('zp:gate') === '1'; } catch (e) {}
+    if (seen) { gate.remove(); }
+  });
+  setTimeout(function () { if (!ready) fail('it is taking too long'); }, 9000);
+})();
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

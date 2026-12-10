@@ -43,14 +43,16 @@ Create a campaign → ☰ menu → **Copy invite link** (or share the 5-letter c
 | Rules engine (pure JS, no DOM) | `js/engine.js` | Movement, combat, building, summoning, forging, alliances, coronation, text-command parser, sandbox AI. Runs in the browser **and** in Firebase transactions, so every action is applied atomically. |
 | Game data / balance | `js/data.js` | **Tune the game here**: costs, stats, terrains, spells, AP rates (`CONF`). |
 | Storage / multiplayer | `js/store.js` | `FirebaseStore` (real-time) and `LocalStore` (sandbox) share one interface. |
-| Strategic 3D map | `js/world3d.js` | Layer 1: terrain tiles for each key, structures, dragons, hidden-pass arcs, hero pawns. |
+| **The original landscape** | `js/world.js` | The permanent foundation: the 26 territories (names, terrain, lore, links), the two painted maps and each letter's position on them, the in-between (borderland) slots and what can be founded there, and the art registry. **Edit lore/names here; never the topology.** |
+| Painted world map | `js/worldmap.js` | Layer 1: pan/pinch-zoom painted map with territory medallions, structures, beasts, hero avatars, routes, hidden passes, borderland gems. DOM + CSS, no WebGL. |
+| Settings | `js/settings.js` | Settings page (`#/settings`): manual, text-play guide, PDF downloads, map style, borderlands, calm mode, larger text, account. |
 | Explorable territory | `js/explore3d.js`, `js/local.js` | Layer 2: deterministic walkable terrain per key (villages, caves, camps, ruins, harvest nodes). Only *changes* are stored in the campaign. |
 | **Creation engine** | `js/lexicon.js`, `js/parser.js`, `js/procgen.js`, `js/creation.js` | **Imagination is the resource.** Free text → synonym-aware parser → possibility engine → procedural *specs* (JSON, a few hundred bytes) → real shared-world entities. Pure JS, **no generative AI, no image APIs, no credits.** Add vocabulary by adding one row in `lexicon.js`. |
 | Procedural 3D | `js/synth3d.js` | Turns a creation spec into Three.js geometry deterministically (dragons with N wings/horns, golems, castles with towers/moat, ranges, barriers, portals, lava rivers). |
 | Models | `js/models.js` | Shared procedural models incl. 8 race heroes (`bHero`). |
-| Hero select | `js/hero.js` | “Choose Your Hero” screen. Art in `assets/races/` and `assets/places/` — replace files, keep names. |
-| UI | `js/app.js`, `css/style.css` | Lobby, HUD, action sheets, forge, chat, text console. Mobile-first. |
-| Manual | `manual.html` | Player-facing rules + the SMS emoji language. Tables auto-generate from `data.js`. |
+| Hero select | `js/hero.js` | “Choose Your Hero” screen. Portraits in `assets/heroes/` (uniform 512×512 busts). |
+| UI | `js/app.js`, `css/style.css`, `css/premium.css` | Lobby, HUD, action sheets, forge, chat, text console. Mobile-first. |
+| Manual & text guide | `manual.html`, `text-guide.html`, `css/doc.css` | Player-facing rules and the SMS emoji language (print-ready). PDFs in `downloads/` are regenerated with `python3 tools/make_pdfs.py`. |
 | Tests | `tests/*.mjs` | `node tests/engine.test.mjs && node tests/scenarios.test.mjs && node tests/creation.test.mjs` |
 
 **Quick vs Saga** share one action-point pool per hero: Quick trickles 1 ⚡ / 6 min (cap 15); Saga regenerates 1 ⚡ / 20 s while you are actively playing (cap 120). Flip the toggle any time — same hero, same world. Passive income from your buildings accrues for up to 24 h.
@@ -75,12 +77,13 @@ Type what you imagine — *“summon a massive stone golem that breaks a passage
 
 Engagement commands: `befriend / negotiate with / fight / banish / recruit / dismiss / inspect <thing>`, `collapse the passage`, `attack the barrier`, `continue`, `disrupt the castle`. Host switch: `st.set.cr = false` turns creation off for a realm. Victory type **🌟 Wonders** (keep the most creations standing) is available alongside Race / Conquest / Legend.
 
-## Upgrading the graphics later
+## The world & the art pipeline
 
-Everything visible is generated in `js/models.js` and `js/world3d.js` (`bStruct`, `bCreature`, `bHero`, `decor`). To use real art:
+**The foundational rule:** *26 original territories. Infinite possibilities within them. One journey from Z to P.* The keyboard topology (three staggered rows, every letter a permanent territory) never changes. Players grow the world **in the space between** territories (`found` action → `state.between`), never over it.
 
-* Load `.glb` models with `GLTFLoader` (copy it from `three/examples/jsm/loaders` into `vendor/`) and return the loaded scene from the matching builder function — nothing else needs to change.
-* Put textures/posters in `assets/` (the lobby already uses `assets/hero1.jpg` and `assets/hero2.jpg` — your two key-art posters).
+* `assets/` holds the optimised art library (WebP): `maps/`, `heroes/`, `territories/` (one banner + thumb per letter), `scenes/`, `npc/`, `creatures/`, `props/`, `vfx/`, `textures/`, `items/`. `assets/manifest.json` maps every original upload filename to its new path, category and size.
+* `tools/build_assets.py` rebuilds all of it from the original asset zip (`python3 tools/build_assets.py <unzipped Assets dir> .` — needs Pillow, OpenCV, SciPy). `tools/cutlib.py` has the background-removal helpers; `tools/letterpos.json` holds the letter coordinates for the two map paintings.
+* To swap a map painting: replace the file in `assets/maps/` and update that map's coordinates in `js/world.js`.
 * Sounds/music: create an `Audio` in `app.js` inside `onState()` where log events are processed (`combat`, `spawn`, `build`, `win`).
 
 ## Known limits (honest notes)
