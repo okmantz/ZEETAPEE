@@ -55,7 +55,7 @@ Create a campaign → ☰ menu → **Copy invite link** (or share the 5-letter c
 | Manual & text guide | `manual.html`, `text-guide.html`, `css/doc.css` | Player-facing rules and the SMS emoji language (print-ready). PDFs in `downloads/` are regenerated with `python3 tools/make_pdfs.py`. |
 | Tests | `tests/*.mjs` | `node tests/engine.test.mjs && node tests/scenarios.test.mjs && node tests/creation.test.mjs` |
 
-**Quick vs Saga** share one action-point pool per hero: Quick trickles 1 ⚡ / 6 min (cap 15); Saga regenerates 1 ⚡ / 20 s while you are actively playing (cap 120). Flip the toggle any time — same hero, same world. Passive income from your buildings accrues for up to 24 h.
+**Turns.** Zeetapee is turn-based. On your turn you may move once and create once, on any key. Nothing costs gold, wood or energy.
 
 **Eras**: in *Race* campaigns the first player to reach P and hold it through the coronation timer wins the era; everyone resets to Z (keeping 60% wealth, half army) and the **world persists** — so a campaign can run for weeks. *Sandbox* campaigns never end.
 
@@ -69,7 +69,7 @@ Type what you imagine — *“summon a massive stone golem that breaks a passage
 
 | Limit | What it means |
 |---|---|
-| **Actions** | Every creation costs ⚡ energy — the natural rate limit. |
+| **Actions** | One move and one creation per turn, the natural rate limit. |
 | **Scale** | A tree, wolf, fireball or cottage is 1 action; a castle 3 and a mountain range 4 are *multi-step builds* (“continue”), during which anyone may **disrupt** them. |
 | **Consequences** | Creatures have *wills*. A dragon may serve, wander off, or turn on you. A flood hits your own farm. A portal can let something through. Constructs are immune to disease. |
 

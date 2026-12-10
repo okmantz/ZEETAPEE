@@ -26,7 +26,7 @@ export function heroSelect({ campaign = 'New Realm', players = 1, max = 4, start
       const pic = el.querySelector('.pic'); pic.style.backgroundImage = `url(${img(r.img)})`; pic.classList.remove('in'); void pic.offsetWidth; pic.classList.add('in');
       el.querySelector('.hs-name h2').textContent = r.n; el.querySelector('.role').textContent = r.role;
       el.querySelector('.desc').textContent = r.d; el.querySelector('.perks').innerHTML = r.perks.map((p) => `<li>${esc(p)}</li>`).join('');
-      const kit = [...Object.entries(r.start.res || {}).map(([k, v]) => `+${v}${RES[k].e}`), ...Object.entries(r.start.army || {}).map(([k, v]) => `+${v} ${(UNITS[k] || {}).e || ''}`)];
+      const kit = Object.entries(r.start.army || {}).map(([k, v]) => `${v} ${(UNITS[k] || {}).n || k}`);
       el.querySelector('.kit').innerHTML = kit.length ? `<small>Starting bonus</small> ${kit.map((x) => `<span>${x}</span>`).join('')}` : '';
       el.querySelector('#hsn').textContent = r.n;
       el.querySelectorAll('.rc').forEach((c) => { const on = c.dataset.r === sel; c.classList.toggle('on', on); c.setAttribute('aria-selected', on); if (on && c.parentNode.scrollWidth > c.parentNode.clientWidth) c.parentNode.scrollTo({ left: c.offsetLeft - (c.parentNode.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); });

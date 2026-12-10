@@ -1,6 +1,7 @@
 // Zeetapee shared 3D model kit — procedural low-poly art used by the map AND the explorer.
 // Swap any builder for a loaded .glb later; nothing else needs to change.
 import * as THREE from 'three';
+import { plain } from './icons.js';
 import { bCreatureSpec, bStructSpec } from './synth3d.js'; // imagined things (circular on purpose: only used at call time)
 
 /* ---------- caches & tiny helpers ---------- */
@@ -20,6 +21,7 @@ export function mesh(g, m, x = 0, y = 0, z = 0, shadow = true) {
 export function srand(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; }; }
 
 export function label(text, { fs = 54, color = '#fff', bg = 'rgba(10,14,30,.62)', pad = 22, scale = 0.011 } = {}) {
+  text = plain(text);
   const key = text + color + fs + bg;
   if (!lblC[key]) {
     const c = document.createElement('canvas'), x = c.getContext('2d');

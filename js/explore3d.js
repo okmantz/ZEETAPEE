@@ -9,6 +9,21 @@ import { TERRAIN, STRUCTS, CREATURES, RACES, CONF, CAVES, GOAL, START, neighbors
 import { geo, mat, glow, BOX, CYL, CONE, SPH, ICO, TOR, mesh, label, bStruct, bCreature, bHero, srand } from './models.js';
 import { passKnown, isCastle } from './engine.js';
 import { bFx, bRiver, bPortal, animateFx } from './synth3d.js';
+import { makeAvatar, makeFigure, figure, repeatTex, loadTex, VILLAGER_ART, glowTex } from './avatars.js';
+
+// painted ground, distant backdrop and scatter props per kind of land (all from /assets)
+const GROUND_TEX = { meadow: 'textures/grass.webp', forest: 'textures/grass.webp', mountain: 'textures/rock.webp', swamp: 'textures/grass.webp', desert: 'textures/sand.webp', tundra: 'textures/snow.webp', water: 'textures/grass.webp' };
+const TINT = { meadow: 0xffffff, forest: 0xa9c79a, mountain: 0xd8d8e4, swamp: 0x93a878, desert: 0xffffff, tundra: 0xf4faff, water: 0xe6f2dc };
+const BACKDROP = { meadow: 'scenes/green-valley.webp', forest: 'scenes/ancient-grove.webp', mountain: 'scenes/snow-peaks.webp', swamp: 'scenes/haunted-swamp.webp', desert: 'scenes/desert-canyon.webp', tundra: 'scenes/cloud-valley.webp', water: 'scenes/lagoon.webp' };
+const SCATTER = {
+  meadow: [['props/grass-mound.webp', 1.1], ['props/berry-bush.webp', 1.4], ['props/glow-flowers.webp', 0.9], ['props/mossy-rocks.webp', 1.0]],
+  forest: [['props/mushrooms.webp', 0.9], ['props/berry-bush.webp', 1.5], ['props/mossy-rocks.webp', 1.1], ['props/vines.webp', 2.2], ['props/glow-flowers.webp', 0.9]],
+  mountain: [['props/boulders.webp', 1.5], ['props/cliff-rock.webp', 2.4], ['props/crystal-cluster.webp', 1.3], ['props/rock-arch.webp', 2.8]],
+  swamp: [['props/reeds.webp', 1.8], ['props/pitcher-plants.webp', 1.4], ['props/dead-roots.webp', 1.8], ['props/mushrooms.webp', 0.9]],
+  desert: [['props/boulders.webp', 1.3], ['props/cliff-rock.webp', 2.2], ['props/rock-arch.webp', 2.6], ['props/dead-roots.webp', 1.4]],
+  tundra: [['props/boulders.webp', 1.4], ['props/crystal-cluster.webp', 1.3], ['props/cliff-rock.webp', 2.0], ['props/dead-roots.webp', 1.3]],
+  water: [['props/reeds.webp', 1.6], ['props/mossy-rocks.webp', 1.0], ['props/berry-bush.webp', 1.3]],
+};
 
 const SKY = { meadow: 0x9fd8ff, forest: 0x86c2a2, mountain: 0xb4c2de, swamp: 0x7c9a78, desert: 0xf2d29c, tundra: 0xd6e8f6, water: 0x86c4ee };
 const GROUND = { meadow: [0x6fbf45, 0x4f9a35], forest: [0x3f8f45, 0x2c6e36], mountain: [0x8d8f9c, 0x6b6d7a], swamp: [0x58724a, 0x3d5a3a], desert: [0xe8cd86, 0xcfae62], tundra: [0xeef5fb, 0xc8dcea], water: [0x7fb36a, 0x5e9a52] };
@@ -22,10 +37,10 @@ export class Explore3D {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.0;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.3;
     host.appendChild(this.renderer.domElement); const el = this.renderer.domElement; el.style.touchAction = 'none';
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 160);
-    this.yaw = 0; this.pitch = 0.82; this.dist = 15; this.t0 = performance.now();
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 220);
+    this.yaw = 0; this.pitch = 0.6; this.dist = 17; this.t0 = performance.now();
     this.hemi = new THREE.HemisphereLight(0xdfeeff, 0x4a5a3a, 0.95); this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff2d6, 2.2); this.sun.position.set(14, 24, 10); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024); const sc = this.sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 70; this.sun.shadow.bias = -0.0008;
@@ -59,15 +74,14 @@ export class Explore3D {
     this.root.clear(); this.sigs = {}; for (const pw of Object.values(this.pawns)) pw.g.parent && pw.g.parent.remove(pw.g); this.pawns = {}; this.hero = null;
     const t = L.t; this.scene.background = col(SKY[t] || 0x9fd8ff); this.scene.fog = new THREE.Fog(SKY[t] || 0x9fd8ff, 24, 62);
     this.hemi.color.set(t === 'swamp' ? 0xc8dcc0 : 0xdfeeff);
-    this._terrain(); this._gates(); this.dyn = new THREE.Group(); this.root.add(this.dyn);
+    this._terrain(); this._backdrop(); this._gates(); this.dyn = new THREE.Group(); this.root.add(this.dyn);
     this.gDecor = new THREE.Group(); this.gNodes = new THREE.Group(); this.gPoi = new THREE.Group(); this.gSt = new THREE.Group(); this.gMon = new THREE.Group(); this.gPlots = new THREE.Group();
     this.dyn.add(this.gDecor, this.gNodes, this.gPoi, this.gSt, this.gMon, this.gPlots);
-    this._decor(); this._minimapBase();
+    this._decor(); this._scatter(); this._minimapBase();
     const p = st.players[myId]; const me = p || {};
     this.pos = (at || (p && p.lp) || [0, 7]).slice(); this.target = null;
-    this.hero = bHero(me.race || 'human', me.color, { name: me.name || 'You', emoji: (RACES[me.race] || {}).e }); this.root.add(this.hero);
+    this.hero = makeAvatar(me.race || 'human', me.color || '#ffd23f', { me: true, size: 2.9, name: me.name || 'You', sub: 'YOU' }); this.root.add(this.hero);
     this.hero.position.set(this.pos[0], this._h(this.pos[0], this.pos[1]), this.pos[1]);
-    this.hero.add(this._ring());
     this.yaw = 0; this.update(st);
   }
   _ring() { const r = mesh(TOR(0.6, 0.04), glow(0xffe27a, { transparent: true, opacity: 0.8 }), 0, 0.06, 0, false); r.rotation.x = Math.PI / 2; return r; }
@@ -79,19 +93,27 @@ export class Explore3D {
     const R = srand('c' + L.seed); const tmp = new THREE.Color();
     for (let i = 0; i < pa.count; i++) {
       const x = pa.getX(i), z = pa.getZ(i), h = L.H(x, z); pa.setY(i, h);
-      const n = (Math.sin(x * 1.3) * Math.cos(z * 1.1) + 1) / 2; tmp.copy(c1).lerp(c2, n * 0.8 + R() * 0.2);
+      const n = (Math.sin(x * 0.7) * Math.cos(z * 0.6) + 1) / 2; tmp.copy(c1).lerp(c2, n * 0.8 + R() * 0.1); tmp.lerp(col(0xffffff), 0.58);
       if (h < WATER_Y + 0.35) tmp.lerp(h < WATER_Y ? bed : sand, h < WATER_Y ? 0.85 : 0.65);
       if (L.t === 'mountain') { if (h > 2.6) tmp.lerp(snow, Math.min(1, (h - 2.6) / 1.2)); else if (h > 1.0) tmp.lerp(rock, 0.5); }
       const e = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 2.4); if (e > 0 && L.t !== 'tundra') tmp.lerp(rock, Math.min(0.8, e * 0.25));
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3)); g.computeVertexNormals();
-    this.ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 })); this.ground.receiveShadow = true; this.root.add(this.ground);
+    this.ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: repeatTex(GROUND_TEX[L.t] || GROUND_TEX.meadow, 11, 11), color: TINT[L.t] || 0xffffff, roughness: 0.96, metalness: 0 })); this.ground.receiveShadow = true; this.root.add(this.ground);
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(S + 40, S + 40), new THREE.MeshStandardMaterial({ color: L.t === 'swamp' ? 0x4a6a48 : 0x2f86d0, transparent: true, opacity: L.t === 'swamp' ? 0.82 : 0.72, roughness: 0.15, metalness: 0.1 }));
     this.water.rotation.x = -Math.PI / 2; this.water.position.y = WATER_Y; this.root.add(this.water);
     const skirt = mesh(CYL(HALF * 1.9, HALF * 1.9, 1, 4), mat(col(SKY[L.t]).multiplyScalar(0.7).getHex(), { roughness: 1 }), 0, -2.5, 0, false); skirt.rotation.y = Math.PI / 4; this.root.add(skirt);
   }
 
+  _backdrop() {
+    const t = this.L.t; if (this.bd) { this.scene.remove(this.bd); }
+    const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.18, '#bbb'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#fff'); x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+    const am = new THREE.CanvasTexture(c);
+    const tex = loadTex(BACKDROP[t] || BACKDROP.meadow).clone(); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(1.5, 1); tex.needsUpdate = true;
+    const m = new THREE.MeshBasicMaterial({ map: tex, alphaMap: am, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: 0xcfd8e8 });
+    this.bd = new THREE.Mesh(new THREE.CylinderGeometry(78, 78, 46, 48, 1, true), m); this.bd.position.y = 12; this.bd.renderOrder = -2; this.scene.add(this.bd);
+  }
   _gates() {
     this.gateObjs = [];
     for (const ex of this.exits) {
@@ -99,7 +121,7 @@ export class Explore3D {
       const c = ex.via === 'pass' ? 0xb08cff : 0xffe27a;
       for (const s of [-1, 1]) g.add(mesh(CYL(0.16, 0.2, 2.6, 6), mat(0xb9b2a0), s * 1.6 * (ex.dir === 'up' || ex.dir === 'down' ? 1 : 0), 1.3, s * 1.6 * (ex.dir === 'left' || ex.dir === 'right' ? 1 : 0)));
       const arc = mesh(TOR(1.6, 0.1), glow(c, { transparent: true, opacity: 0.7 }), 0, 1.5, 0, false); arc.rotation.y = ex.dir === 'up' || ex.dir === 'down' ? 0 : Math.PI / 2; g.add(arc); g.userData.arc = arc;
-      const arrow = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' }[ex.dir];
+      const arrow = { up: '↑', down: '↓', left: '←', right: '→' }[ex.dir];
       const l = label(`${arrow} ${ex.to}`, { fs: 52, scale: 0.0085 }); l.position.y = 3.3; g.add(l);
       this.root.add(g); this.gateObjs.push(g);
     }
@@ -113,10 +135,19 @@ export class Explore3D {
       if (Math.hypot(x, z) < 7 || !L.free(x, z, 0.5) || Math.min(Math.abs(x), Math.abs(z)) < 2.2) continue;
       const y = L.H(x, z); const o = new THREE.Group(); o.position.set(x, y, z); const s = 0.7 + R() * 0.8;
       if (t === 'forest' || (t === 'meadow' && R() < 0.3) || (t === 'tundra' && R() < 0.4)) { o.add(mesh(CYL(0.08, 0.12, 0.5, 5), mat(0x6b4426), 0, 0.25, 0)); o.add(mesh(CONE(0.55, 1.1, 6), mat(t === 'tundra' ? 0x2f5f58 : 0x2f7d3e), 0, 0.95, 0)); o.add(mesh(CONE(0.4, 0.85, 6), mat(t === 'tundra' ? 0xf4fbff : 0x3f9e4a), 0, 1.5, 0)); }
-      else if (t === 'mountain' || t === 'desert' || t === 'tundra') o.add(mesh(ICO(0.4 + R() * 0.3, 0), mat(t === 'desert' ? 0xd2b878 : 0x8e8e9e), 0, 0.15, 0));
+      else if (t === 'mountain' || t === 'desert' || t === 'tundra') continue;
       else if (t === 'swamp') { o.add(mesh(CYL(0.04, 0.06, 1.1, 4), mat(0x4a3b2a), 0, 0.55, 0)); o.add(mesh(SPH(0.09, 5, 4), glow(0xb388ff, { transparent: true, opacity: 0.8 }), 0, 0.5 + R() * 0.6, 0.1, false)).name = 'bob'; }
       else { for (let k = 0; k < 4; k++) o.add(mesh(CONE(0.04, 0.3, 4), mat(0x5fae3d), (R() - 0.5) * 0.3, 0.15, (R() - 0.5) * 0.3, false)); if (R() < 0.5) o.add(mesh(SPH(0.07, 5, 4), mat([0xffd23f, 0xff7b9c, 0xffffff][Math.floor(R() * 3)]), 0.05, 0.32, 0, false)); }
       o.scale.setScalar(s); o.rotation.y = R() * 6; g.add(o);
+    }
+  }
+
+  _scatter() { // painted undergrowth, rocks and flowers standing in the scene
+    const L = this.L, R = srand('p' + L.seed); const list = SCATTER[L.t] || SCATTER.meadow; const g = this.gDecor; const n = { meadow: 34, forest: 40, mountain: 30, swamp: 34, desert: 24, tundra: 26, water: 16 }[L.t] || 24;
+    for (let i = 0; i < n; i++) {
+      const x = (R() - 0.5) * (HALF * 2 - 3), z = (R() - 0.5) * (HALF * 2 - 3);
+      if (Math.hypot(x, z) < 6.5 || !L.free(x, z, 0.6) || Math.min(Math.abs(x), Math.abs(z)) < 2.4 || L.H(x, z) < WATER_Y + 0.1) continue;
+      const [f, h] = list[Math.floor(R() * list.length)]; const sp = figure(f, h * (0.8 + R() * 0.6)); sp.position.set(x, L.H(x, z) - 0.02, z); sp.userData.flip = R() < 0.5 ? -1 : 1; sp.scale.x *= sp.userData.flip; g.add(sp);
     }
   }
 
@@ -164,7 +195,7 @@ export class Explore3D {
         for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + 0.4, rad = 2.3 + (i % 2) * 0.6; const h = new THREE.Group(); h.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad); h.rotation.y = -a;
           h.add(mesh(BOX(1.3, 0.9, 1.1), mat([0xe8d9b5, 0xd9c49a, 0xf0e2c0][i % 3]), 0, 0.45, 0)); h.add(mesh(CONE(1.0, 0.8, 4), mat([0xb5483a, 0x8a5a35, 0x3a6fa8][i % 3]), 0, 1.3, 0)).rotation.y = Math.PI / 4; h.add(mesh(BOX(0.22, 0.4, 0.04), glow(0xffd98a, { emissiveIntensity: 0.8 }), 0, 0.5, 0.56, false)); o.add(h); }
         o.add(mesh(CYL(0.4, 0.45, 0.5, 8), mat(0x8a8a98), 0, 0.25, 0)); o.add(mesh(CYL(0.28, 0.28, 0.05, 8), mat(0x2f86d0, { transparent: true, opacity: 0.8 }), 0, 0.5, 0, false));
-        for (let i = 0; i < 3; i++) { const n = bHero(RK[(hashStr(p.id) + i * 3) % RK.length], '#' + ['ffd23f', 'ff8fb1', '8fd3ff'][i]); const a = i * 2.1 + 1; n.position.set(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2); n.rotation.y = a + 3; n.scale.setScalar(0.9); n.userData.idle = i; o.add(n); }
+        for (let i = 0; i < 3; i++) { const n = makeFigure(VILLAGER_ART[(hashStr(p.id) + i * 2) % VILLAGER_ART.length], 2.2); const a = i * 2.1 + 1; n.position.set(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2); n.rotation.y = a + 3; n.scale.setScalar(0.9); n.userData.idle = i; o.add(n); }
         stamp(`🏘️ ${poiInfo(po).n}`);
       } else if (p.k === 'camp') {
         const live = po && (po.g || []).length;
@@ -240,7 +271,7 @@ export class Explore3D {
     for (const id of Object.keys(this.pawns)) if (!here.find((p) => p.id === id)) { this.root.remove(this.pawns[id].g); delete this.pawns[id]; }
     for (const p of here) {
       let pw = this.pawns[p.id];
-      if (!pw) { const g = bHero(p.race, p.color, { name: p.name, emoji: (RACES[p.race] || {}).e }); const lp = p.lp || [(hashStr(p.id) % 7) - 3, 4]; g.position.set(lp[0], this._h(lp[0], lp[1]), lp[1]); this.root.add(g); pw = this.pawns[p.id] = { g, to: lp.slice() }; }
+      if (!pw) { const g = makeAvatar(p.race, p.color, { size: 2.9, name: p.name, beacon: 14 }); const lp = p.lp || [(hashStr(p.id) % 7) - 3, 4]; g.position.set(lp[0], this._h(lp[0], lp[1]), lp[1]); this.root.add(g); pw = this.pawns[p.id] = { g, to: lp.slice() }; }
       pw.to = (p.lp || pw.to).slice();
     }
   }
@@ -308,11 +339,11 @@ export class Explore3D {
     if (dx || dz) { const sp = 6.4 * dt; const ok = this._step(dx * sp, dz * sp); moving = ok; if (!ok && this.target) this.target = null; this.face = Math.atan2(dx, dz); }
     this.walk = moving ? this.walk + dt * 10 : this.walk * 0.8;
     const hy = this._h(this.pos[0], this.pos[1]); this.hero.position.set(this.pos[0], hy, this.pos[1]);
-    let da = this.face - this.hero.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); this.hero.rotation.y += da * Math.min(1, dt * 12);
-    const lb = this.hero.userData.limbs; if (lb) { const w = Math.sin(this.walk) * 0.8 * (moving ? 1 : 0.3); lb.legL.rotation.x = w; lb.legR.rotation.x = -w; lb.armL.rotation.x = -w * 0.8; lb.armR.rotation.x = w * 0.8; }
+    this.hero.userData.update(T, moving, dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw));
     // camera
     const cp = Math.cos(this.pitch), sp2 = Math.sin(this.pitch); const cx = this.pos[0] + Math.sin(this.yaw) * cp * this.dist, cz = this.pos[1] + Math.cos(this.yaw) * cp * this.dist, cy = hy + 1.4 + sp2 * this.dist;
     this.camera.position.lerp(new THREE.Vector3(cx, Math.max(cy, this.L.H(cx, cz) + 1.2), cz), Math.min(1, dt * 10)); this.camera.lookAt(this.pos[0], hy + 1.3, this.pos[1]);
+    if (this.bd) this.bd.position.set(this.pos[0], 12, this.pos[1]);
     this.sun.target.position.set(this.pos[0], 0, this.pos[1]); this.sun.position.set(this.pos[0] + 14, 24, this.pos[1] + 10);
     // gates
     if (this.cool > 0) this.cool -= dt;
@@ -331,8 +362,8 @@ export class Explore3D {
     this.root.traverse((o) => { if (o.name === 'bob') o.position.y += Math.sin(T * 2 + o.position.x * 7) * 0.003; else if (o.name === 'spin3') o.rotation.y += dt * 1.6; else if (o.name === 'pulse') o.scale.setScalar(1 + Math.sin(T * 3) * 0.12); else if (o.name === 'fire') o.scale.y = 1 + Math.sin(T * 14) * 0.2; else if (o.name === 'smoke') { o.position.y += dt * 0.6; if (o.position.y > (o.userData.y0 = o.userData.y0 || o.position.y) + 2) o.position.y = o.userData.y0; } });
     animateFx(this.gSt, T);
     for (const c of this.gMon.children) { const ph = c.userData.phase || 0; c.position.y = this._h(c.position.x, c.position.z) + Math.sin(T * 1.8 + ph) * 0.06 + (c.userData.wings ? 0.9 + Math.sin(T * 2 + ph) * 0.2 : 0); const w = c.userData.wings; if (w) { w[0].rotation.z = Math.sin(T * 5 + ph) * 0.45; w[1].rotation.z = -Math.sin(T * 5 + ph) * 0.45; } c.rotation.y = Math.sin(T * 0.5 + ph) * 0.6 + Math.PI * 0.2; }
-    for (const c of this.gPoi.children) for (const k of c.children) { if (k.userData.idle !== undefined) { k.rotation.y += Math.sin(T * 0.7 + k.userData.idle) * 0.004; const l = k.userData.limbs; if (l) l.armR.rotation.x = Math.sin(T * 2 + k.userData.idle) * 0.15; } if (k.userData.phase !== undefined) k.position.y = Math.sin(T * 2 + k.userData.phase) * 0.05; }
-    for (const pw of Object.values(this.pawns)) { const g = pw.g; const dx2 = pw.to[0] - g.position.x, dz2 = pw.to[1] - g.position.z, d = Math.hypot(dx2, dz2); if (d > 0.1) { const s = Math.min(d, 5.5 * dt); g.position.x += dx2 / d * s; g.position.z += dz2 / d * s; g.rotation.y = Math.atan2(dx2, dz2); } g.position.y = this._h(g.position.x, g.position.z); const l = g.userData.limbs; if (l) { const w = d > 0.2 ? Math.sin(T * 10) * 0.7 : 0; l.legL.rotation.x = w; l.legR.rotation.x = -w; } }
+    for (const c of this.gPoi.children) for (const k of c.children) { if (k.userData.update) k.userData.update(T); if (k.userData.phase !== undefined) k.position.y = Math.sin(T * 2 + k.userData.phase) * 0.05; }
+    for (const pw of Object.values(this.pawns)) { const g = pw.g; const dx2 = pw.to[0] - g.position.x, dz2 = pw.to[1] - g.position.z, d = Math.hypot(dx2, dz2); let mv = false; if (d > 0.1) { const s = Math.min(d, 5.5 * dt); g.position.x += dx2 / d * s; g.position.z += dz2 / d * s; mv = true; } g.position.y = this._h(g.position.x, g.position.z); g.userData.update(T, mv, dx2 * Math.cos(this.yaw) - dz2 * Math.sin(this.yaw)); }
     for (let i = this.fxs.length - 1; i >= 0; i--) {
       const f = this.fxs[i]; f.life += dt; const u = f.life / f.max;
       if (f.ring) { f.m.scale.setScalar(1 + u * 1.5); f.m.material.opacity = 1 - u; } else if (f.pop) { f.m.position.y += dt * 1.6; f.m.material.opacity = 1 - u * u; } else { f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); f.m.material.opacity = 1 - u; }

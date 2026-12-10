@@ -40,7 +40,9 @@ const fmtCost = (c) => Object.entries(c).map(([k, v]) => `${v}${EMO[k]}`).join('
 const M = (p) => (RACES[p.race] || {}).m || {};          // race modifiers
 const R2 = (n) => Math.round(n * 100) / 100;
 
+export const plain = (m) => String(m == null ? '' : m).replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, '').replace(/\s{2,}/g, ' ').replace(/^\s+|\s+$/g, '');
 function log(st, uid, k, key, m, now, tg) {
+  m = plain(m);
   const e = { i: st.nid++, t: now, u: uid || null, k, key: key || null, m };
   if (tg) e.tg = tg;
   st.log.push(e);
@@ -48,6 +50,7 @@ function log(st, uid, k, key, m, now, tg) {
 }
 // The Chronicle: the permanent history of the campaign (never trimmed as fast as the live log).
 function hist(st, k, m, key, now) {
+  m = plain(m);
   st.hist.push({ t: now, k, m, key: key || null, era: st.era });
   if (st.hist.length > CONF.HIST_MAX) st.hist.splice(0, st.hist.length - CONF.HIST_MAX);
 }
@@ -82,10 +85,10 @@ export function pathExists(regions) {
   return false;
 }
 
-export function newCampaign({ name, seed, win = 'race', coronationMs = 600000, goal = null, mode = 'multi', host = null, now = Date.now() }) {
+export function newCampaign({ name, seed, win = 'race', coronationMs = 1, goal = null, mode = 'multi', host = null, turnMs = 0, now = Date.now() }) {
   const st = {
     v: 2, name: cleanText(name, 40) || 'Untitled Realm', seed: seed >>> 0, rs: seed >>> 0, era: 1,
-    set: { win, coronationMs, goal: goal || (VICTORY[win] || {}).def || 0, mode, host, locked: false }, created: now, players: {}, regions: {}, bestiary: {},
+    set: { win, coronationMs, turnMs, goal: goal || (VICTORY[win] || {}).def || 0, mode, host, locked: false }, created: now, players: {}, regions: {}, bestiary: {},
     allies: {}, prop: {}, crown: null, legends: [], log: [], hist: [], passes: [], nid: 1, wt: now,
   };
   // THE ORIGINAL LANDSCAPE: every campaign shares the same 26 permanent territories (see js/world.js).
@@ -158,8 +161,9 @@ function seedWorld(st) {
 /** Upgrade older saves (v1 campaigns) in place. Cheap when already current. */
 export function ensureState(st, now = Date.now()) {
   if (!st.between) st.between = {};
+  initTurns(st, now);
   if (st.v >= 2 && st.poSeeded) return st;
-  st.v = 2; st.passes = st.passes || []; st.hist = st.hist || []; st.set = st.set || {};
+  st.v = 3; st.passes = st.passes || []; st.hist = st.hist || []; st.set = st.set || {};
   if (st.set.goal === undefined) st.set.goal = (VICTORY[st.set.win] || {}).def || 0;
   if (st.set.locked === undefined) st.set.locked = false;
   if (st.set.cr === undefined) st.set.cr = true;
@@ -189,6 +193,7 @@ export function addPlayer(st, uid, name, color, now = Date.now(), opts = {}) {
   log(st, uid, 'info', START, `🚪 ${st.players[uid].name} the ${RC.n} enters the realm at ${START}.`, now);
   hist(st, 'join', `${st.players[uid].name} the ${RC.n} joined the realm.`, START, now);
   st.players[uid].seen = st.nid - 1;
+  initTurns(st, now);
   return st.players[uid];
 }
 
@@ -206,31 +211,15 @@ export function apOf(p, now) {
 }
 export function sagaActive(p, now) { return p.mode === 'saga' && now < p.lastAct + CONF.SAGA_WINDOW; }
 function regen(p, now) { p.ap = apOf(p, now); p.apT = now; }
-function spend(p, n) {
-  if (n <= 0) return;
-  if (p.ap + 1e-9 < n) fail(`Not enough energy (need ${n} ⚡, have ${Math.floor(p.ap)}). It refills over time — or switch to Saga mode.`);
-  p.ap -= n;
-}
+function spend() { /* The Zeetapee Principle: imagination is the resource. Nothing is paid for. */ }
 
 /* ---------- resources ---------- */
-export function canAfford(p, cost) { return Object.entries(cost).every(([k, v]) => (p.res[k] || 0) >= v); }
-function pay(p, cost, what) {
-  if (!canAfford(p, cost)) fail(`Not enough resources for ${what} (needs ${fmtCost(cost)}).`);
-  for (const [k, v] of Object.entries(cost)) p.res[k] = R2(p.res[k] - v);
-}
+export function canAfford() { return true; }
+function pay() { /* free */ }
 function scaleCost(cost, f) {
   const o = {}; for (const [k, v] of Object.entries(cost)) o[k] = Math.max(1, Math.ceil(v * f)); return o;
 }
-function settle(st, p, now) {
-  const hours = Math.min(24, Math.max(0, (now - p.settled) / 3600000));
-  p.settled = now;
-  if (hours <= 0) return;
-  for (const r of Object.values(st.regions)) for (const s of r.st) {
-    if (s.by !== p.id) continue;
-    const d = structDef(st, s.k); if (!d || !d.inc) continue;
-    for (const [k, v] of Object.entries(d.inc)) p.res[k] = R2(p.res[k] + v * hours * (1 + ((M(p).gather || {})[k] || 0) * 0.5));
-  }
-}
+function settle(st, p, now) { p.settled = now; }
 export function incomePerHour(st, uid) {
   const out = { gold: 0, wood: 0, stone: 0, mana: 0 };
   for (const r of Object.values(st.regions)) for (const s of r.st) {
@@ -433,11 +422,11 @@ function enterRegion(st, p, key, now) {
   if (key === GOAL && st.set.win === 'race') claimCrown(st, p, now);
   return true;
 }
-function dirArrow(a, b) { const d = Object.entries(neighbors(a)).find(([, n]) => n === b); return d ? ({ up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' })[d[0]] : '🌀'; }
+function dirArrow(a, b) { const d = Object.entries(neighbors(a)).find(([, n]) => n === b); return d ? ({ up: '↑', down: '↓', left: '←', right: '→' })[d[0]] : '🌀'; }
 function claimCrown(st, p, now) {
   if (st.crown) return;
-  st.crown = { uid: p.id, since: now };
-  log(st, p.id, 'crown', GOAL, `👑 ${p.name} reaches the Last Key (${GOAL})!` + (st.set.coronationMs ? ' The coronation begins — hold it or fall!' : ''), now);
+  st.crown = { uid: p.id, since: now, rd: (st.tn && st.tn.n) || 1 };
+  log(st, p.id, 'crown', GOAL, `👑 ${p.name} reaches the Last Key (${GOAL})!` + (st.set.coronationMs ? ' Hold it until your next turn to be crowned.' : ''), now);
   hist(st, 'crown', `${p.name} reached the Last Key.`, GOAL, now);
   if (!st.set.coronationMs) victory(st, p, now);
 }
@@ -460,7 +449,6 @@ function checkCrown(st, now) {
   const c = st.crown; if (!c) return;
   const h = st.players[c.uid];
   if (!h || h.pos !== GOAL) { st.crown = null; return; }
-  if (now - c.since >= st.set.coronationMs) victory(st, h, now);
 }
 function checkWin(st, now) {
   const w = st.set.win;
@@ -549,6 +537,7 @@ function worldBeat(st, t) {
   }
 }
 export function advanceWorld(st, now) {
+  return; // the world now moves once per round (see endTurn)
   if (!st.wt) { st.wt = now; return; }
   const beats = Math.floor((now - st.wt) / CONF.BEAT_MS);
   if (beats <= 0) return;
@@ -558,6 +547,55 @@ export function advanceWorld(st, now) {
   for (let i = 0; i < n; i++) worldBeat(st, Math.min(now, st.wt - (n - 1 - i) * CONF.BEAT_MS));
 }
 
+
+/* ---------- turns ----------
+ * One shared turn order. On your turn you get two slots, in any order:
+ *   - MOVE/ACT: walk one step (or portal/blink), fight, or set an ambush.
+ *   - CREATE:   imagine anything, build, summon, train, cast, found, decree.
+ * Looking around, exploring on foot, diplomacy and chat are always free. Nothing costs anything.
+ */
+export const MOVE_ACTS = new Set(['move', 'portal', 'blink', 'attack', 'ambush']);
+export const MAKE_ACTS = new Set(['build', 'train', 'upgrade', 'summon', 'spell', 'forge', 'decree', 'found']);
+export const turnOrder = (st) => Object.keys(st.players);
+export function initTurns(st, now) {
+  if (st.tn && st.tn.uid && st.players[st.tn.uid]) return;
+  st.tn = { n: (st.tn && st.tn.n) || 1, uid: turnOrder(st)[0] || null, mv: 0, cr: 0, t: now };
+}
+export function isMyTurn(st, uid) { return !st.tn || st.tn.uid === uid; }
+function useSlot(st, p, kind) {
+  const tn = st.tn; if (!tn) return;
+  if (tn.uid !== p.id) { const w = st.players[tn.uid]; fail(`It is ${w ? w.name : 'someone else'}'s turn.`); }
+  if (kind === 'act') { if (tn.mv) fail('You have already moved or acted this turn. Create something, or end your turn.'); tn.mv = 1; }
+  else { if (tn.cr) fail('You have already created something this turn. Move, or end your turn.'); tn.cr = 1; }
+}
+function endTurn(st, now, why) {
+  const order = turnOrder(st); if (!order.length) return;
+  const tn = st.tn; const was = st.players[tn.uid];
+  let i = order.indexOf(tn.uid);
+  i = (i + 1) % order.length;
+  if (i === 0) {
+    tn.n++;
+    worldBeat(st, now);
+    const c = st.crown; // the crown must be held for one full round
+    if (c && st.set.coronationMs && c.rd < tn.n && st.players[c.uid] && st.players[c.uid].pos === GOAL) { victory(st, st.players[c.uid], now); }
+  }
+  tn.uid = order[i]; tn.mv = 0; tn.cr = 0; tn.t = now;
+  const nx = st.players[tn.uid];
+  if (st.crown && st.crown.uid === tn.uid && st.set.coronationMs && st.crown.rd < tn.n && nx && nx.pos === GOAL) victory(st, nx, now);
+  if (was && why) log(st, was.id, 'info', null, `${was.name} ${why}.`, now);
+  log(st, null, 'turn', null, `Round ${tn.n}: it is ${nx ? nx.name : '?'}'s turn.`, now);
+}
+/** Idle humans lose their turn after set.turnMs (0 = never). Runs lazily whenever anyone acts. */
+function syncTurns(st, now) {
+  initTurns(st, now);
+  const lim = st.set.turnMs || 0; if (!lim) return;
+  for (let g = 0; g < 12; g++) {
+    const cur = st.players[st.tn.uid];
+    if (!cur || cur.bot || now - st.tn.t < lim) return;
+    endTurn(st, st.tn.t + lim, 'lets the hourglass run out');
+  }
+}
+
 /* ---------- the main entry point ---------- */
 export function applyAction(st, uid, act, now = Date.now()) {
   ensureState(st, now);
@@ -565,12 +603,14 @@ export function applyAction(st, uid, act, now = Date.now()) {
   try {
     const p = st.players[uid];
     if (!p) fail('You have not joined this realm yet.');
-    checkCrown(st, now);
-    regen(p, now); settle(st, p, now);
-    advanceWorld(st, now);
+    syncTurns(st, now);
     if (!['tick', 'pos', 'seen'].includes(act.a)) p.lastAct = now;
+    if ((MOVE_ACTS.has(act.a) || MAKE_ACTS.has(act.a) || act.a === 'imagine') && st.tn.uid !== p.id) fail(`It is ${(st.players[st.tn.uid] || {}).name || 'someone else'}'s turn.`);
+    if (MOVE_ACTS.has(act.a)) useSlot(st, p, 'act');
+    else if (MAKE_ACTS.has(act.a)) useSlot(st, p, 'make');
     const msg = run(st, p, act, now) || 'Done.';
-    checkCrown(st, now); checkWin(st, now);
+    checkWin(st, now);
+    if (st.tn.uid === p.id && st.tn.mv && st.tn.cr && act.a !== 'endturn') endTurn(st, now, null);
     return { ok: true, msg };
   } catch (e) {
     if (e instanceof GameError) {
@@ -585,14 +625,11 @@ export function applyAction(st, uid, act, now = Date.now()) {
 
 /** "Can I do this, and what will it cost?" — runs the real rules on a throw-away copy. */
 export function previewAction(st, uid, act, now = Date.now()) {
-  const c = clone(st); const p0 = c.players[uid]; if (!p0) return { ok: false, error: 'Not in this realm.' };
+  const c = clone(st); if (!c.players[uid]) return { ok: false, error: 'Not in this realm.' };
   ensureState(c, now);
-  regen(p0, now); const ap0 = p0.ap; const res0 = { ...p0.res };
   const r = applyAction(c, uid, act, now);
   if (!r.ok) return { ok: false, error: r.error };
-  const p1 = c.players[uid]; const cost = {};
-  for (const k of Object.keys(res0)) { const d = Math.round((res0[k] - p1.res[k]) * 100) / 100; if (d > 0) cost[k] = d; }
-  return { ok: true, ap: Math.max(0, Math.round((ap0 - p1.ap) * 100) / 100), cost, msg: r.msg };
+  return { ok: true, ap: 0, cost: {}, msg: r.msg };
 }
 
 /* ---------- the in-between: found something new in the borderlands between two original territories ---------- */
@@ -632,7 +669,7 @@ const hrs = (ms) => ms >= 3600000 ? `${Math.ceil(ms / 3600000)} h` : `${Math.max
 
 /** Helpers handed to the creation engine (injected so creation.js never imports engine.js). */
 const CE = {
-  fail, log, hist, gain, spend, rnd, pick, regionName, unitDef, structDef, isAlly, regionOwner, armyTotals,
+  fail, log, hist, gain, spend, slot: useSlot, rnd, pick, regionName, unitDef, structDef, isAlly, regionOwner, armyTotals,
   fightMonsters, wildStrike, hasBridge, isCastleKey: isCastle, hostileHere: (st, key, p) => hostileMons(st, key, p),
 };
 
@@ -641,10 +678,14 @@ function run(st, p, act, now) {
     case 'tick': return 'ok';
     case 'seen': p.seen = st.nid - 1; return 'ok';
     case 'pos': if (Array.isArray(act.at)) p.lp = [Math.round(+act.at[0] * 10) / 10, Math.round(+act.at[1] * 10) / 10]; return 'ok';
-    case 'mode': {
-      if (!['quick', 'saga'].includes(act.mode)) fail('Unknown mode.');
-      p.mode = act.mode; p.lastAct = now;
-      return act.mode === 'saga' ? '🏰 Saga mode: big energy bank, fast refill while you play.' : '⚡ Quick mode: relaxed pace, play in short bursts.';
+    case 'mode': return 'ok';
+    case 'endturn': {
+      if (st.tn.uid !== p.id) fail(`It is ${(st.players[st.tn.uid] || {}).name || 'someone else'}'s turn.`);
+      endTurn(st, now, 'ends their turn'); return 'Turn ended.';
+    }
+    case 'turnlen': {
+      if (st.set.host !== p.id) fail('Only the realm’s founder can change the turn timer.');
+      st.set.turnMs = Math.max(0, Math.min(7 * 86400000, Math.floor(+act.ms || 0))); return 'Turn timer updated.';
     }
     case 'lock': {
       if (st.set.host !== p.id) fail('Only the realm’s founder can do that.');
@@ -674,7 +715,7 @@ function run(st, p, act, now) {
       const to = targetKey(st, p, { key: act.to }, 3);
       if (to === p.pos) fail('You are already there.');
       if (st.regions[to].t === 'water' && !hasBridge(st.regions[to]) && !armyTotals(st, p).fly) fail('You cannot blink into open water.');
-      spend(p, AP_COST.blink); pay(p, { mana: 40 }, 'blink');
+      
       return enterRegion(st, p, to, now) ? `Blinked to ${to}.` : 'The blink was intercepted!';
     }
     case 'gather': { // quick forage anywhere (the SMS-friendly version of harvesting)
@@ -770,6 +811,7 @@ function run(st, p, act, now) {
     }
     case 'gift': {
       const o = st.players[act.to]; if (!o || !isAlly(st, p.id, o.id) || o.id === p.id) fail('You can only gift to allies.');
+      fail('There is nothing to give but your word: propose an alliance instead.');
       const k = act.res, a = Math.floor(act.amt || 0);
       if (!(k in p.res) || a <= 0) fail('Pick a resource and amount.');
       pay(p, { [k]: a }, 'the gift'); o.res[k] += a;
@@ -892,6 +934,7 @@ function doRaid(st, p, act, now) {
 }
 
 function doTrade(st, p, act, now) {
+  fail('Nothing is bought or sold here: imagination is the only currency.');
   const v = poiAt(st, p.pos, 'village'); if (!v) fail('Trading happens in villages.');
   const give = act.give, get = act.get, n = Math.floor(act.n || 0);
   if (!(give in p.res) || !(get in p.res) || give === get) fail('Pick two different resources.');
@@ -1098,6 +1141,7 @@ const EMOJI_CMD = {
   '🕳': { a: 'delve' }, '🗿': { a: 'investigate' }, '🔍': { a: 'search' },
 };
 const WORD_CMD = {
+  end: { a: 'endturn' }, pass: { a: 'endturn' }, done: { a: 'endturn' }, endturn: { a: 'endturn' },
   up: { a: 'move', dir: 'up' }, north: { a: 'move', dir: 'up' }, down: { a: 'move', dir: 'down' }, south: { a: 'move', dir: 'down' },
   left: { a: 'move', dir: 'left' }, west: { a: 'move', dir: 'left' }, right: { a: 'move', dir: 'right' }, east: { a: 'move', dir: 'right' },
   move: { a: 'move' }, go: { a: 'move' }, walk: { a: 'move' }, attack: { a: 'attack' }, fight: { a: 'attack' }, gather: { a: 'gather' },
@@ -1145,6 +1189,7 @@ export function parseCommand(input, st, uid) {
       const q = nameStr ? findPlayer() : null; if (q) act.target = { k: 'player', id: q.id };
       return { act };
     }
+    case 'endturn': return { act: { a: 'endturn' } };
     case 'gather': return { act: { a: 'gather' } };
     case 'ambush': return { act: { a: 'ambush' } };
     case 'delve': case 'investigate': case 'search': case 'raid': return { act: { a: cmd.a } };
@@ -1190,46 +1235,60 @@ export function parseCommand(input, st, uid) {
 /* ---------- text rendering (for SMS play + sharing) ---------- */
 export function statusText(st, uid, now = Date.now()) {
   const p = st.players[uid]; if (!p) return '';
-  const a = apOf(p, now); const RC = RACES[p.race] || {};
-  const army = Object.entries(p.army).map(([t, n]) => `${(unitDef(st, t) || {}).e || '?'}×${n}`).join(' ');
-  const r = st.regions[p.pos];
-  return [`${RC.e || ''} ${p.name} the ${RC.n || 'Hero'}  ⭐${p.renown || 0}`, `📍 ${p.pos} ${regionName(st, p.pos)} (${TERRAIN[r.t].n})  ⚡${Math.floor(a)}/${capOf(p)}`,
-    `🪙${Math.floor(p.res.gold)} 🪵${Math.floor(p.res.wood)} 🪨${Math.floor(p.res.stone)} ✨${Math.floor(p.res.mana)}`,
-    `Army ${army}  ⚔️${powerOf(st, p)}`].join('\n');
+  const RC = RACES[p.race] || {};
+  const army = Object.entries(p.army).map(([t, n]) => `${(unitDef(st, t) || {}).n || '?'} x${n}`).join(', ');
+  const r = st.regions[p.pos]; const tn = st.tn || {};
+  const mine = tn.uid === uid; const cur = st.players[tn.uid];
+  return [`${p.name} the ${RC.n || 'Hero'}  renown ${p.renown || 0}`, `At ${p.pos} ${regionName(st, p.pos)} (${TERRAIN[r.t].n})`,
+    mine ? `Your turn (round ${tn.n}): move ${tn.mv ? 'used' : 'ready'}, create ${tn.cr ? 'used' : 'ready'}` : `Round ${tn.n}: ${cur ? cur.name : '?'} is playing`,
+    `Army ${army}  power ${powerOf(st, p)}`].join('\n');
 }
 
 /* ---------- AI rivals (sandbox & solo play) ---------- */
-export function botPlay(st, id, now, steps = 2) {
-  const p = st.players[id]; if (!p) return;
-  p.mode = 'saga';
-  for (let i = 0; i < steps; i++) {
-    const a = apOf(p, now); if (a < 1) return;
-    let res;
+const BOT_FOES = ['stone golem', 'wolf pack', 'fire wyvern', 'ice troll', 'giant spider', 'bog hydra', 'storm giant', 'shadow wraith'];
+function humansAhead(st, p) {
+  return Object.values(st.players).filter((q) => !q.bot && q.id !== p.id).sort((a, b) => dist(a.pos, GOAL) - dist(b.pos, GOAL));
+}
+/** One full AI turn: muster troops, maybe hinder the leading human with a creation, then step toward the Last Key. */
+export function botTurn(st, id, now) {
+  initTurns(st, now); const p = st.players[id]; if (!p || st.tn.uid !== id) return;
+  const go = (a) => { try { return applyAction(st, id, a, now); } catch (e) { return { ok: false }; } };
+  // create slot
+  const foes = humansAhead(st, p);
+  if (p.pos === START && (p.army.soldier || 0) < 8) go({ a: 'train', type: 'knight', n: 3 });
+  else if (foes.length && rnd(st) < 0.45) {
+    const f = foes[0];
+    const prev = [f.pos, ...Object.values(neighbors(f.pos))].filter((k) => k !== START && k !== GOAL && st.regions[k].t !== 'water');
+    const k = prev.length ? prev[Math.floor(rnd(st) * prev.length)] : null;
+    if (k) { const r = go({ a: 'imagine', text: `summon a ${pick(st, BOT_FOES)} on ${k}` }); if (!r.ok && (st.tn.uid === id) && !st.tn.cr) go({ a: 'train', type: 'soldier', n: 2 }); }
+  } else if (p.pos === START || st.regions[p.pos].st.some((s) => s.by === id)) go({ a: 'train', type: 'soldier', n: 2 });
+  // move slot
+  if (st.tn.uid === id && !st.tn.mv) {
     const here = enemiesAt(st, p.pos, p).filter(() => p.pos !== START);
-    if (here.length && powerOf(st, p) > powerOf(st, here[0]) * 1.1) res = applyAction(st, id, { a: 'attack', key: p.pos, target: { k: 'player', id: here[0].id } }, now);
-    else if (p.res.gold >= 30 && p.pos === START && (p.army.soldier || 0) < 12) res = applyAction(st, id, { a: 'train', type: 'knight', n: 1 }, now);
-    else if (p.res.gold >= 40 && (p.army.soldier || 0) < 8 && (p.pos === START)) res = applyAction(st, id, { a: 'train', type: 'soldier', n: 3 }, now);
-    else if (powerOf(st, p) < 24 && p.res.gold < 30) res = applyAction(st, id, { a: 'gather' }, now);
+    if (here.length && powerOf(st, p) > powerOf(st, here[0]) * 1.1) go({ a: 'attack', key: p.pos, target: { k: 'player', id: here[0].id } });
     else {
-      // BFS to the Last Key
       const prev = { [p.pos]: null }; const q = [p.pos];
       while (q.length) { const k = q.shift(); if (k === GOAL) break;
         for (const n of Object.values(neighbors(k))) { if (n in prev) continue; const r = st.regions[n];
           if (r.t === 'water' && !hasBridge(r) && !armyTotals(st, p).fly) continue; prev[n] = k; q.push(n); } }
-      let k = GOAL; if (!(k in prev)) { res = applyAction(st, id, { a: 'gather' }, now); }
-      else { while (prev[k] !== p.pos && prev[k] !== null) k = prev[k];
+      if (GOAL in prev) {
+        let k = GOAL; while (prev[k] !== p.pos && prev[k] !== null) k = prev[k];
         const mons = hostileMons(st, k, p);
-        if (mons.length && monsterTotals(st, mons).hp > armyTotals(st, p).hp * 0.8) {
-          // sandbox AI cheat: hire mercenaries in the field when blocked
-          if (p.res.gold >= 40) { p.res.gold -= 40; p.army.knight = (p.army.knight || 0) + 2; res = { ok: true }; }
-          else res = applyAction(st, id, { a: 'gather' }, now);
-        }
-        else res = applyAction(st, id, { a: 'move', to: k }, now); }
+        if (mons.length && monsterTotals(st, mons).hp > armyTotals(st, p).hp * 0.8) { p.army.knight = (p.army.knight || 0) + 2; }
+        else go({ a: 'move', to: k });
+      }
     }
-    if (!res || !res.ok) { if (res && /energy/.test(res.error || '')) return; applyAction(st, id, { a: 'gather' }, now); }
   }
+  if (st.tn.uid === id) go({ a: 'endturn' });
 }
-/** Run every AI rival a couple of steps. Called by the store after a human acts. */
-export function runBots(st, now, steps = 2) {
-  for (const p of Object.values(st.players)) if (p.bot) botPlay(st, p.id, now, steps);
+export function botPlay(st, id, now) { botTurn(st, id, now); }
+/** Play every consecutive AI turn until a human is up (or the realm has no humans). Called by the store after a human acts. */
+export function runBots(st, now) {
+  initTurns(st, now);
+  const humans = Object.values(st.players).some((p) => !p.bot);
+  for (let g = 0; g < 64; g++) {
+    const cur = st.players[st.tn.uid]; if (!cur || !cur.bot) return;
+    if (!humans && g > 24) return;
+    botTurn(st, cur.id, now);
+  }
 }

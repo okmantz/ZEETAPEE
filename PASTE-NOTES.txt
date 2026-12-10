@@ -1,8 +1,12 @@
 HOW TO APPLY (then delete this file)
 1. Copy everything in this zip over your repo (same paths).
-2. Delete these old files from the repo — they are replaced:
-     js/world3d.js
+2. Delete these old files from the repo; they are replaced:
+     js/worldmap.js           (old 2D map, replaced by the new js/world3d.js)
      assets/races/            (whole folder)
      assets/hero1.jpg
      assets/hero2.jpg
 3. Commit and push. GitHub Pages serves it as-is (no build step).
+
+NOTES
+- Rules: nothing costs anything. Turn-based: each turn you may move once and create once (any key; no key named = the key you stand on). End turn passes play.
+- downloads/*.pdf, manual.html and text-guide.html still describe the old energy/resource economy; update or remove them when convenient.

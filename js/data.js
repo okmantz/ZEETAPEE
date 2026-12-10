@@ -9,7 +9,7 @@ export const START = 'Z';
 export const GOAL = 'P';
 
 export const DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
-export const DIR_EMOJI = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' };
+export const DIR_EMOJI = { up: '↑', down: '↓', left: '←', right: '→' };
 export const DIR_WORD = { up: 'North', down: 'South', left: 'West', right: 'East' };
 export const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
@@ -99,7 +99,7 @@ export const RACES = {
     n: 'Elf', e: '🧝', img: 'heroes/elf.webp', color: '#7bd88f', short: 'Graceful, wise, and connected to magic.',
     d: 'Graceful, magical, exceptional archers. Long lifespans and strong connections to nature.',
     role: 'Archer · Nature scout',
-    perks: ['🏹 Archers hit 30% harder', '🌲 Forests cost 1 less to cross', '🔍 Keen eyes: +25% to find secrets', '🪵 +25% wood harvested'],
+    perks: ['Archers hit 30% harder','Keen eyes: +25% to find secrets','Begin with two archers'],
     m: { atk: { archer: 0.3 }, move: { forest: -1 }, discover: 0.25, gather: { wood: 0.25 } },
     start: { res: { wood: 10, mana: 10 }, army: { archer: 2 } },
   },
@@ -107,7 +107,7 @@ export const RACES = {
     n: 'Human', e: '🧑', img: 'heroes/human.webp', color: '#6fa8ff', short: 'Adaptable, resilient, and ambitious.',
     d: 'Adaptable warriors, diplomats, builders, and explorers.',
     role: 'Builder · Diplomat',
-    perks: ['🏗️ Buildings cost 10% less', '🪙 +10% of everything you gather', '🤝 Best trade rates', '⚔️ +5% army strength'],
+    perks: ['Army +5% stronger','Adaptable: at home in every land','Begin with a soldier'],
     m: { build: 0.9, gatherAll: 0.1, trade: 0.15, atkAll: 0.05 },
     start: { res: { gold: 20 }, army: { soldier: 1 } },
   },
@@ -115,7 +115,7 @@ export const RACES = {
     n: 'Dwarf', e: '🧔', img: 'heroes/dwarf.webp', color: '#e0a15a', short: 'Stout, skilled, and unbreakable.',
     d: 'Master craftsmen, miners, engineers, and heavily armored warriors.',
     role: 'Miner · Engineer · Tank',
-    perks: ['⛰️ Mountains cost 1 less to cross', '🪨 +50% stone mined', '🛡️ Army +15% health', '🧱 Your buildings have +30% health'],
+    perks: ['Army +15% tougher','Your buildings have +30% health','Begin with a soldier'],
     m: { move: { mountain: -1, tundra: -1 }, gather: { stone: 0.5 }, hp: 0.15, structHp: 0.3 },
     start: { res: { stone: 20 }, army: { soldier: 1 } },
   },
@@ -123,7 +123,7 @@ export const RACES = {
     n: 'Tiefling', e: '😈', img: 'heroes/tiefling.webp', color: '#ff6a5c', short: 'Cursed, clever, and fearless.',
     d: 'Horned descendants of ancient magical bloodlines. Powerful spellcasters with mysterious origins.',
     role: 'Spellcaster',
-    perks: ['🔮 Spells cost 25% less mana', '🧙 Mages hit 30% harder', '✨ Start with +30 mana', '🌋 Shrines make extra mana'],
+    perks: ['Mages hit 30% harder','Spells reshape land more readily','Begin with a mage'],
     m: { spell: 0.75, atk: { mage: 0.3 }, gather: { mana: 0.3 } },
     start: { res: { mana: 30 }, army: { mage: 1 } },
   },
@@ -131,7 +131,7 @@ export const RACES = {
     n: 'Dragonborn', e: '🐲', img: 'heroes/dragonborn.webp', color: '#e6c34a', short: 'Powerful, proud, and draconic.',
     d: 'Ancient dragon-blooded warriors with elemental abilities.',
     role: 'Elemental warrior',
-    perks: ['🔥 +12% army strength (draconic breath)', '🐉 Dragons & phoenixes cost 40% less', '⚔️ Knights hit 20% harder', '🛡️ Army +5% health'],
+    perks: ['Army +12% stronger (draconic breath)','Knights hit 20% harder','Dragons and phoenixes answer your call more readily'],
     m: { atkAll: 0.12, summon: { dragon: 0.6, phoenix: 0.6 }, atk: { knight: 0.2 }, hp: 0.05 },
     start: { res: { gold: 10, mana: 10 }, army: { knight: 1 } },
   },
@@ -139,7 +139,7 @@ export const RACES = {
     n: 'Halfling', e: '🍀', img: 'heroes/halfling.webp', color: '#b9d96c', short: 'Quick, lucky, and resourceful.',
     d: 'Small, resourceful adventurers with exceptional luck and stealth.',
     role: 'Scout · Forager',
-    perks: ['👣 Every step costs 1 less energy', '🍀 +15% of everything you gather', '🔍 +15% to find secrets', '🪤 Enemy ambushes against you often fail'],
+    perks: ['Quick feet: ambushes against you often fail','Keen eyes: +15% to find secrets','Begin with nothing but luck'],
     m: { move: { all: -1 }, gatherAll: 0.15, discover: 0.15, evade: 0.5 },
     start: { res: { gold: 10, wood: 8, stone: 6, mana: 6 }, army: {} },
   },
@@ -147,7 +147,7 @@ export const RACES = {
     n: 'Drow', e: '🕷️', img: 'heroes/drow.webp', color: '#9a8cff', short: 'Underground kingdoms, shadow magic, stealth.',
     d: 'Underground kingdoms, shadow magic, stealth.',
     role: 'Shadow assassin',
-    perks: ['🪤 Ambushes are free and hit twice as hard', '🕳️ +35% to find secrets and hidden passes', '🌑 Swamps & tundra cost 1 less', '🧙 Mages hit 10% harder'],
+    perks: ['Ambushes hit twice as hard','Keen eyes: +35% to find secrets and hidden passes','Begin with an archer and a mage'],
     m: { ambush: 2.0, ambushFree: true, discover: 0.35, move: { swamp: -1, tundra: -1 }, atk: { mage: 0.1 } },
     start: { res: { mana: 15 }, army: { archer: 1, mage: 1 } },
   },
@@ -155,7 +155,7 @@ export const RACES = {
     n: 'Orc', e: '👹', img: 'heroes/orc.webp', color: '#8bc34a', short: 'Powerful warriors, tribal kingdoms, resilience.',
     d: 'Powerful warriors, tribal kingdoms, resilience.',
     role: 'Brute warlord',
-    perks: ['🛡️ Soldiers & knights hit 30% harder', '❤️ Army +20% health', '🩸 Lose 25% fewer troops in defeat', '⛺ Barracks cost half'],
+    perks: ['Soldiers and knights hit 30% harder','Army +20% tougher','Lose 25% fewer troops in defeat'],
     m: { atk: { soldier: 0.3, knight: 0.3 }, hp: 0.2, retreat: 0.25, barracksDisc: 0.5 },
     start: { res: {}, army: { soldier: 3 } },
   },
@@ -221,6 +221,7 @@ export const PLAYER_EMOJI = ['🦊', '🐻', '🦉', '🐸', '🦄', '🐙', '�
 export const BOT_NAMES = ['Rival Warlock', 'Ashen Queen', 'Grim Baron', 'The Pale King'];
 
 export const CONF = {
+  TURN_OPTIONS: [[0, 'No timer'], [120000, '2 minutes'], [600000, '10 minutes'], [3600000, '1 hour'], [43200000, '12 hours'], [86400000, '24 hours']],
   QUICK_MS: 6 * 60 * 1000,   // 1 energy / 6 min in Quick mode (10 / hour)
   SAGA_MS: 20 * 1000,        // 1 energy / 20 s while a Saga session is active
   SAGA_WINDOW: 15 * 60 * 1000, // session stays "active" 15 min after your last action

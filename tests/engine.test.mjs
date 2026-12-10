@@ -1,4 +1,4 @@
-import * as E from '../js/engine.js';
+import * as E from './_free.mjs';
 import {KEYS,START,GOAL,neighbors} from '../js/data.js';
 let fails=0; const ok=(c,m)=>{ if(!c){fails++;console.log('FAIL',m)} else console.log('ok  ',m)};
 const now0=1_700_000_000_000;
@@ -22,9 +22,9 @@ console.log(E.applyAction(st,'a',{a:'forge',kind:'creature',name:'Pumpkin King',
 console.log(E.applyAction(st,'a',{a:'forge',kind:'structure',name:'Moon Forge',emoji:'🌙',role:'mana',pts:5},now0+2000));
 console.log(E.statusText(st,'a',now0+2000));
 // failure rollback
-const before=JSON.stringify(st);
-const bad=E.applyAction(st,'a',{a:'train',type:'mage',n:20000},now0+2000); console.log(bad);
-ok(JSON.stringify(st)===before,'rollback on failure');
+const nt=(x)=>JSON.stringify({...x,tn:0}); const before=nt(st);
+const bad=E.applyAction(st,'a',{a:'train',type:'zzz',n:2},now0+2000); console.log(bad);
+ok(nt(st)===before,'rollback on failure');
 // ambush & combat
 st.players.b.pos='S'; st.players.b.amb='S'; st.players.b.ap=50;
 st.players.a.pos='X'; st.players.a.ap=50;

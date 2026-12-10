@@ -1,0 +1,81 @@
+/* ZEETAPEE luxe layer: slim HUD, turn strip, create bar, line icons, 3D map tools. Loaded after premium.css. */
+.ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}
+.big .ic{width:28px;height:28px}
+.ce .ic,.ctxbtn .ic{width:22px;height:22px}
+
+/* top: one slim row + a thin turn strip; the world stays visible */
+.hud-top{top:calc(6px + var(--sat))}
+.bar{gap:6px}
+.hud-top .ibtn{width:40px;height:40px;min-height:40px;border-radius:12px;display:grid;place-items:center;position:relative;color:#e9dfc2;background:rgba(10,9,26,.72);border:1px solid rgba(236,201,121,.22);backdrop-filter:blur(10px)}
+.hud-top .ibtn .ic{width:20px;height:20px}
+.hud-top .dot{position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#ecc979}
+.ttl{min-height:40px;padding:3px 10px;text-align:left;background:rgba(10,9,26,.72);border:1px solid rgba(236,201,121,.22)}
+.ttl b{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#f4e6bd}
+.ttl small{display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#aeb3d8}
+.turnpill{min-height:40px;display:flex;align-items:center;gap:6px;padding:0 11px;border-radius:12px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#aeb3d8;background:rgba(10,9,26,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);white-space:nowrap;max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.turnpill .tdot{width:8px;height:8px;border-radius:50%;background:#6b7096;flex:none}
+.turnpill.mine{color:#1b1405;background:linear-gradient(180deg,#f3d98d,#d9ac4b);border-color:#f3d98d}
+.turnpill.mine .tdot{background:#1b1405;animation:tp 1.6s infinite}
+@keyframes tp{50%{opacity:.25}}
+.turnbar{display:flex;align-items:center;gap:6px;margin-top:6px;min-height:34px;padding:3px 6px 3px 10px;border-radius:12px;background:rgba(10,9,26,.62);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);font-size:11.5px;color:#cfd4ff}
+.turnbar .rd{font-family:Cinzel,serif;letter-spacing:.1em;text-transform:uppercase;color:#ecc979;font-size:11px;margin-right:auto}
+.turnbar .wait{margin-left:auto;color:#aeb3d8}
+.turnbar .slot{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;border:1px solid rgba(255,255,255,.14)}
+.turnbar .slot b{font-weight:600}.turnbar .slot i{font-style:normal;opacity:.7;font-size:10px}
+.turnbar .slot.ready{color:#f4e6bd;border-color:rgba(236,201,121,.55);background:rgba(236,201,121,.1)}
+.turnbar .slot.used{opacity:.5;text-decoration:line-through}
+.turnbar .endturn{min-height:28px;padding:0 12px;border-radius:99px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#1b1405;background:linear-gradient(180deg,#f3d98d,#d9ac4b)}
+.turnbar .tleft{display:inline-flex;gap:3px;align-items:center;color:#aeb3d8}
+.game.waiting .cbar{opacity:.92}
+.hint{margin-top:6px;min-height:0;padding:6px 12px;font-size:12px;line-height:1.3;text-align:left;border-radius:12px;background:rgba(10,9,26,.62);border:1px solid rgba(236,201,121,.25);backdrop-filter:blur(10px);color:#ecdcae;max-width:100%}
+.hint:empty{display:none}
+#banner .banner{display:flex;gap:8px;align-items:center;margin-top:6px;padding:6px 10px;font-size:12px}
+.feed{bottom:calc(150px + var(--sab));font-size:12px}
+
+/* bottom: create bar + dock */
+.hud-bot{bottom:calc(60px + var(--sab));padding:0 8px}
+.dock{gap:4px;padding:4px;border-radius:16px;background:rgba(10,9,26,.78);border:1px solid rgba(236,201,121,.2)}
+.dock button{min-height:44px;flex:1 0 56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#cfd4ff}
+.dock button .ic{width:20px;height:20px}
+.dock button.hot{color:#ecc979}
+.tilep{max-height:34vh;max-height:34dvh;overflow:auto;margin-bottom:6px}
+.cbar{position:absolute;left:8px;right:8px;bottom:calc(8px + var(--sab));z-index:22;display:flex;gap:6px;align-items:center;padding:5px;border-radius:18px;background:rgba(10,9,26,.88);border:1px solid rgba(236,201,121,.4);box-shadow:0 8px 28px rgba(0,0,0,.45);backdrop-filter:blur(12px)}
+.cbar input{flex:1;min-width:0;height:40px;border:0;background:transparent;color:#f4efe0;font-size:16px;padding:0 6px;outline:none;box-shadow:none}
+.cbar input::placeholder{color:#8a8fb6}
+.cwhere{height:36px;padding:0 12px;border-radius:12px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#ecc979;background:rgba(236,201,121,.1);border:1px solid rgba(236,201,121,.35);white-space:nowrap}
+.cwhere.far{color:#1b1405;background:#ecc979}
+.csend{width:42px;height:40px;border-radius:13px;display:grid;place-items:center;color:#1b1405;background:linear-gradient(180deg,#f3d98d,#d9ac4b)}
+.csend .ic{width:20px;height:20px}
+@media (min-width:820px){.cbar{left:50%;right:auto;width:min(720px,calc(100vw - 40px));transform:translateX(-50%)}.hud-bot{bottom:76px}}
+.kpick{display:flex;flex-direction:column;gap:6px;align-items:center}
+.kpick div{display:flex;gap:5px}
+.kpick button{width:32px;height:44px;border-radius:9px;font-weight:700;color:#cfd4ff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.kpick button.me{border-color:#6fe3a2}.kpick button.on{color:#1b1405;background:#ecc979;border-color:#ecc979}
+
+/* explorer HUD sits clear of the top strip and the create bar */
+.exname{top:calc(112px + var(--sat))}
+.minimap{top:calc(112px + var(--sat));width:92px;height:92px;opacity:.92}
+.exbtns{top:calc(146px + var(--sat))}
+.exbtns button{width:50px;height:46px}
+.exbtns button .ic{width:20px;height:20px}
+.exbtns button span{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase}
+.joy{bottom:calc(74px + var(--sab));width:120px;height:120px}
+.ctx{bottom:calc(74px + var(--sab))}
+.game.ex .feed{bottom:calc(210px + var(--sab))}
+
+/* 3D map tools */
+.w3-tools{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;gap:6px}
+.game .w3-tools{top:calc(48% + 30px)}
+.w3-tools button{width:42px;height:42px;min-height:42px;border-radius:12px;display:grid;place-items:center;color:#e9dfc2;font-size:12px;background:rgba(10,9,26,.74);border:1px solid rgba(236,201,121,.3);backdrop-filter:blur(8px)}
+.w3-tools button .ic{width:20px;height:20px}
+.w3-tools button.gold{color:#1b1405;background:linear-gradient(180deg,#f3d98d,#d9ac4b)}
+.w3-tools button.tilt b{font-size:12px;letter-spacing:.04em}
+.w3-tools button.tilt.on,.w3-tools button.fr-btn.on{color:#1b1405;background:#ecc979}
+.w3-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 16px;border-radius:99px;background:rgba(10,9,26,.8);color:#ecdcae;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.laws .law{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.laws .law span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;font-family:Cinzel,serif;color:#1b1405;background:#ecc979;font-weight:800;font-size:13px}
+.laws .law small{display:block;color:#aeb3d8;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.turnpill.mine .tdot{animation:none}}
+.dock button span{font-size:10.5px!important;line-height:1}
+.exbtns button span{font-size:9.5px!important}
+.game.ex .hint{display:none}

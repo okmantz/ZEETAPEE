@@ -85,15 +85,16 @@ function placeKey(E, st, p, place, subj) {
   else if (place.ahead) {
     const opts = Object.values(neighbors(p.pos)); opts.sort((a, b) => dist(a, GOAL) - dist(b, GOAL)); key = opts[0] || p.pos;
   } else if (place.ref && place.ref.entry && place.ref.entry.cat === 'structure' && place.rel !== 'on') {
-    const found = KEYS.filter((k) => dist(p.pos, k) <= 2 && st.regions[k].st.some((s) => matchStruct(st, s, place.ref.entry))).sort((a, b) => dist(p.pos, a) - dist(p.pos, b));
-    if (!found.length) E.fail(`I can’t see any ${place.ref.word || 'such place'} within reach (2 keys) of ${p.pos}.`);
+    const found = KEYS.filter((k) => true && st.regions[k].st.some((s) => matchStruct(st, s, place.ref.entry))).sort((a, b) => dist(p.pos, a) - dist(p.pos, b));
+    if (!found.length) E.fail(`I can’t see any ${place.ref.word || 'such place'} in the realm.`);
     key = found[0];
   }
   return key;
 }
 function matchStruct(st, s, entry) { const d = st.bestiary[s.k]; return s.k === entry.id || (d && d.ar === entry.id) || (d && d.plan === entry.plan); }
 
-const reachOf = (e) => (e.cat === 'feature' && ['strike', 'ail', 'quake', 'remedy', 'fx'].includes(e.mode) && e.id !== 'passage' && e.id !== 'barrier' && e.id !== 'chasm') ? 2 : 1;
+// Imagination has no range: you may create on any key of the keyboard (default: the key you stand on).
+const reachOf = () => 99;
 
 /** Judge ONE subject. Returns { key, sc, notes } or throws a friendly GameError. */
 export function evaluate(E, st, p, sub, key, intent) {
@@ -142,7 +143,7 @@ export function evaluate(E, st, p, sub, key, intent) {
       const hit = tgt.filter((m) => !immune(st, m, e.ail));
       if (!hit.length) { const d = E.unitDef(st, tgt[0].k) || {}; E.fail(`The ${d.n} is ${d.pr && d.pr.kind === 'construct' ? 'a construct — it has no flesh to sicken' : d.pr && d.pr.kind === 'undead' ? 'already dead' : 'immune'}. Try a ${e.ail === 'disease' ? '🪬 curse, or a fire/lightning strike' : 'strike'} instead.`); }
     }
-    if (e.mode === 'remedy') { if (!KEYS.some((k) => dist(p.pos, k) <= 2 && sick(st, k))) E.fail('Nothing nearby is sick or cursed — an antidote has nothing to cure.'); }
+    if (e.mode === 'remedy') { if (!KEYS.some((k) => true && sick(st, k))) E.fail('Nothing nearby is sick or cursed — an antidote has nothing to cure.'); }
     if (e.mode === 'pass' && key === GOAL) E.fail('The Last Key cannot be opened onto.');
     if (e.mode === 'quake' && (foreign && r.st.some((s) => E.isCastleKey(st, s.k)))) E.fail('A castle’s wards hold the ground firm.');
   }
@@ -375,7 +376,7 @@ function realizeFeature(E, st, p, sub, key, intent, text, now, i, out, act) {
     }
     case 'remedy': {
       let n = 0;
-      for (const k of KEYS.filter((k2) => dist(p.pos, k2) <= 2)) {
+      for (const k of KEYS) {
         for (const m of st.regions[k].mon) if (m.ail && Object.keys(m.ail).length) { delete m.ail; const d = st.bestiary[m.k] || {}; m.hp = Math.min(d.hp || m.hp + 20, m.hp + 20); n++; }
         const rr = st.regions[k]; if (rr.fx) { const before = rr.fx.length; rr.fx = rr.fx.filter((f) => !['disease', 'curse'].includes(f.f)); n += before - rr.fx.length; }
       }
@@ -439,7 +440,7 @@ export function doImagine(E, st, p, act, now) {
   const baseKey = keyTo ? p.pos : key;
   // continuing an unfinished build at this key?
   const here = (st.regions[baseKey].wip || []).find((w) => w.sub.id === head.entry.id && (w.by === p.id || E.isAlly(st, w.by, p.id)));
-  if (here && ['castle', 'structure', 'feature'].some((c) => head.entry.cat === c || true) && scaleOf(head) >= 3) return doContinue(E, st, p, here, now);
+  if (here && scaleOf(head) >= 3) return doContinue(E, st, p, here, now);
   const plan = [];
   let total = 0;
   subs.forEach((s, i) => {
@@ -452,14 +453,14 @@ export function doImagine(E, st, p, act, now) {
   });
   if (!plan.length) E.fail('Nothing there I can bring into the world.');
   // the cost: AP only — scaled, capped per action; big things go through work-in-progress steps instead
-  const wipSubs = plan.filter((q) => q.ev.sc >= 3 && q.s.entry.cat !== 'creature' && q.s.entry.mode !== 'strike' && q.s.entry.mode !== 'quake' && q.s.entry.mode !== 'ail');
+  const wipSubs = plan.filter((q) => false && q.ev.sc >= 3 && q.s.entry.cat !== 'creature' && q.s.entry.mode !== 'strike' && q.s.entry.mode !== 'quake' && q.s.entry.mode !== 'ail');
   const instant = plan.filter((q) => !wipSubs.includes(q));
   let ap = 0; for (const q of instant) ap += q.s.entry.mode === 'strike' ? 1 : Math.max(1, q.ev.sc); ap += wipSubs.length * 2;
   ap = clamp(ap, 1, 6);
   // sacred "kingdom" scale: refuse the unreasonable in one breath
   if (plan.length >= 5 && total > 10) E.fail('That is a whole kingdom — imagine it in pieces over several actions (the world needs time to hold it).');
-  E.spend(p, ap);
-  const out = { lines: [], made: [], ap };
+  E.slot(st, p, 'make');
+  const out = { lines: [], made: [], ap: 0 };
   for (const q of instant) {
     const sub = q.s; const kk = q.ev.key;
     if (sub.entry.cat === 'creature') realizeCreature(E, st, p, sub, kk, intent, text, now, q.i, out);
@@ -493,7 +494,7 @@ function doContinue(E, st, p, w, now) {
 /* ------------------------------------------------------------------ */
 /*  Engagement: befriend, fight, bypass, collapse, negotiate…           */
 /* ------------------------------------------------------------------ */
-function visibleKeys(st, p, r = 2) { return KEYS.filter((k) => dist(p.pos, k) <= r); }
+function visibleKeys(st, p, r = 99) { return KEYS.filter((k) => dist(p.pos, k) <= r); }
 const nameHit = (s, w) => w && s && s.toLowerCase().includes(String(w).toLowerCase());
 
 /** Find what the player is talking about: creatures, structures, effects, WIPs, passes within reach. */
@@ -539,14 +540,14 @@ function doEngage(E, st, p, act, intent, now) {
   const tg = resolveTarget(E, st, p, t);
   if (!tg) {
     const nm = t && (t.word || t.unk) || 'that';
-    E.fail(`I can’t find any “${nm}” within reach (2 keys of ${p.pos}).`);
+    E.fail(`I can’t find any “${nm}” anywhere in the realm.`);
   }
   const key = tg.key;
   if (verb === 'inspect') return inspect(E, st, tg);
   if (verb === 'disrupt' || (tg.type === 'wip' && ['fight', 'collapse', 'destroy', 'banish'].includes(verb || 'destroy'))) {
     if (tg.type !== 'wip') E.fail('Nothing unfinished to disrupt there.');
     if (tg.w.by === p.id) E.fail('It is your own dream — just stop tending it and it will fade.');
-    E.spend(p, 1);
+    E.slot(st, p, 'act');
     const hit = 1 + (E.armyTotals(st, p).atk > 50 ? 1 : 0); tg.w.done -= hit; tg.w.last = now;
     E.log(st, p.id, 'combat', key, `💢 ${p.name} disrupts ${tg.w.n} at ${key}!`, now, tg.w.by);
     if (tg.w.done <= 0) { tg.r.wip = tg.r.wip.filter((x) => x !== tg.w); return `You unravel ${tg.w.n} entirely.`; }
@@ -554,7 +555,7 @@ function doEngage(E, st, p, act, intent, now) {
   }
   if (tg.type === 'mon') return engageCreature(E, st, p, tg, verb || 'fight', now);
   if (tg.type === 'player') {
-    if (['negotiate', 'befriend', 'recruit'].includes(verb)) { E.spend(p, 1); E.log(st, p.id, 'info', p.pos, `🕊️ ${p.name} sends word to ${st.players[tg.id].name}: let us talk about what you made.`, now, tg.id); return `Your message reaches ${st.players[tg.id].name}. They can recall or release their creation at any time — or ally with you (🤝).`; }
+    if (['negotiate', 'befriend', 'recruit'].includes(verb)) { E.log(st, p.id, 'info', p.pos, `🕊️ ${p.name} sends word to ${st.players[tg.id].name}: let us talk about what you made.`, now, tg.id); return `Your message reaches ${st.players[tg.id].name}. They can recall or release their creation at any time — or ally with you (🤝).`; }
     E.fail('You can’t do that to a person with words alone — attack them the usual way.');
   }
   // structures, effects, passes, terrain: collapse / destroy / fight
@@ -563,24 +564,24 @@ function doEngage(E, st, p, act, intent, now) {
   const atkPow = E.armyTotals(st, p).atk;
   if (tg.type === 'pass') {
     if (!mine && !tg.pa.open && E.rnd(st) > 0.6) E.fail('The passage is sealed to you — you do not know the way.');
-    E.spend(p, 2); st.passes.splice(st.passes.indexOf(tg.pa), 1);
+    E.slot(st, p, 'act'); st.passes.splice(st.passes.indexOf(tg.pa), 1);
     E.log(st, p.id, 'combat', key, `💥 ${p.name} collapses the ${tg.pa.n} between ${tg.pa.a} and ${tg.pa.b}.`, now, tg.pa.by);
     E.hist(st, 'create', `${p.name} collapsed the ${tg.pa.n} between ${tg.pa.a} and ${tg.pa.b}.`, key, now);
     return `The ${tg.pa.n} collapses. The way is gone.`;
   }
   if (tg.type === 'fx') {
-    E.spend(p, 2); const dmg = mine && ['dismiss', 'banish', 'destroy', 'collapse'].includes(verb || '') ? 999 : Math.max(10, Math.round(atkPow * 0.7));
+    E.slot(st, p, 'act'); const dmg = mine && ['dismiss', 'banish', 'destroy', 'collapse'].includes(verb || '') ? 999 : Math.max(10, Math.round(atkPow * 0.7));
     tg.f.hp -= dmg; if (tg.f.hp <= 0) { tg.r.fx = tg.r.fx.filter((x) => x !== tg.f); E.log(st, p.id, 'combat', key, `💥 ${p.name} breaks the ${tg.f.n} at ${key}!`, now, tg.f.by); return `The ${tg.f.n} is gone.`; }
     return `You batter the ${tg.f.n} (${tg.f.hp} HP left).`;
   }
   if (tg.type === 'st') {
     const own = E.regionOwner(st, key);
     if (own && !E.isAlly(st, own, p.id) && !mine) E.fail('That is a rival’s stronghold — use the regular ⚔️ attack on their key.');
-    E.spend(p, 2); const dmg = mine ? 9999 : Math.max(10, Math.round(atkPow * 0.8)); tg.s.hp -= dmg;
+    E.slot(st, p, 'act'); const dmg = mine ? 9999 : Math.max(10, Math.round(atkPow * 0.8)); tg.s.hp -= dmg;
     if (tg.s.hp <= 0) { tg.r.st = tg.r.st.filter((x) => x !== tg.s); E.log(st, p.id, 'combat', key, `💥 ${p.name} brings down ${tg.d.n} at ${key}.`, now, tg.s.by); return `${tg.d.n} collapses.`; }
     return `${tg.d.n} is damaged (${tg.s.hp} HP left).`;
   }
-  if (tg.type === 'env') { E.spend(p, 1); if (tg.r.env) delete tg.r.env[tg.env]; return `The ${tg.env} vanishes from ${key}.`; }
+  if (tg.type === 'env') { E.slot(st, p, 'act'); if (tg.r.env) delete tg.r.env[tg.env]; return `The ${tg.env} vanishes from ${key}.`; }
   E.fail('You can’t do that to that.');
 }
 
@@ -593,7 +594,7 @@ function engageCreature(E, st, p, tg, verb, now) {
       if (owned) E.fail(`${nm} is bound to ${st.players[m.by].name}. Negotiate with its creator instead.`);
       if (pr.int === 'none') E.fail(`${nm} is mindless — it can’t be befriended. Fight it, bypass it, or banish it.`);
       if (dist(p.pos, key) > 1) E.fail(`Walk to ${key} first — a friend has to be close.`);
-      E.spend(p, 1);
+      E.slot(st, p, 'act');
       const c = charm(E, st, p, d, m, 0.55);
       if (E.rnd(st) < c) { m.by = p.id; m.rm = 0; m.pc = undefined; E.gain(p, 2); E.log(st, p.id, 'combat', key, `💞 ${nm} befriends ${p.name} at ${key}.`, now); return `${d.e} ${nm} accepts you. It is yours.`; }
       return `${d.e} ${nm} is unmoved (${Math.round(c * 100)}% chance). Try again, or negotiate.`;
@@ -601,7 +602,7 @@ function engageCreature(E, st, p, tg, verb, now) {
     case 'negotiate': {
       if (mine) E.fail('It already follows you.');
       if (pr.int === 'none') E.fail(`${nm} can’t understand you.`);
-      E.spend(p, 1);
+      E.slot(st, p, 'act');
       const c = charm(E, st, p, d, m, 0.7);
       if (E.rnd(st) < c) { m.pc = m.pc || {}; m.pc[p.id] = 1; E.log(st, p.id, 'info', key, `🕊️ ${p.name} strikes a bargain with ${nm} at ${key}.`, now); return `${d.e} ${nm} lets you pass in peace.`; }
       return `${d.e} ${nm} refuses your terms (${Math.round(c * 100)}% chance).`;
@@ -609,23 +610,23 @@ function engageCreature(E, st, p, tg, verb, now) {
     case 'fight': {
       if (mine) E.fail('You can’t fight your own creature — say “dismiss” instead.');
       if (dist(p.pos, key) > 0) E.fail(`Walk to ${key} first.`);
-      E.spend(p, 2);
+      E.slot(st, p, 'act');
       const ok = E.fightMonsters(st, p, key, [m], {}, now);
       return ok ? `${nm} is slain.` : `${nm} drove you back!`;
     }
     case 'recruit': {
       if (!mine) E.fail('Only your own creations can be recruited.');
-      E.spend(p, 1); r.mon.splice(r.mon.indexOf(m), 1); p.army[m.k] = (p.army[m.k] || 0) + 1; return `${nm} joins your army.`;
+      r.mon.splice(r.mon.indexOf(m), 1); p.army[m.k] = (p.army[m.k] || 0) + 1; return `${nm} joins your army.`;
     }
     case 'dismiss': case 'banish': case 'destroy': {
-      if (mine || (d.by === p.id)) { E.spend(p, 1); r.mon.splice(r.mon.indexOf(m), 1); return `${nm} fades from the world.`; }
+      if (mine || (d.by === p.id)) { E.slot(st, p, 'act'); r.mon.splice(r.mon.indexOf(m), 1); return `${nm} fades from the world.`; }
       if (verb === 'dismiss') E.fail('You can only dismiss what you made.');
-      E.spend(p, 2);
+      E.slot(st, p, 'act');
       const c = clamp(0.5 + 0.05 * masteryOf(p) - (pr.will || 0.3) * 0.5 - (d.hp > 200 ? 0.2 : 0), 0.05, 0.9);
       if (E.rnd(st) < c) { r.mon.splice(r.mon.indexOf(m), 1); E.log(st, p.id, 'combat', key, `✨ ${p.name} banishes ${nm} from ${key}.`, now, d.by); return `${nm} is banished.`; }
       return `${nm} resists your banishing (${Math.round(c * 100)}% chance).`;
     }
-    case 'cure': { E.spend(p, 1); if (m.ail) { delete m.ail; return `${nm} is cured.`; } return `${nm} is not afflicted.`; }
+    case 'cure': { if (m.ail) { delete m.ail; return `${nm} is cured.`; } return `${nm} is not afflicted.`; }
     default: E.fail(`You can’t “${verb}” a ${nm}. Try befriend, negotiate, fight or banish.`);
   }
 }
@@ -638,7 +639,7 @@ function doTransform(E, st, p, intent, now) {
   if (key === START || key === GOAL) E.fail('Sacred ground cannot be transformed.');
   if (t.type === 'env' && t.env === 'river' && into.liq) {
     if (r.env.river.liq === into.liq) E.fail(`It already is ${into.liq}.`);
-    E.spend(p, into.sc || 2); r.env.river.liq = into.liq; r.env.river.sp = { ...r.env.river.sp, liq: into.liq };
+    E.slot(st, p, 'make'); r.env.river.liq = into.liq; r.env.river.sp = { ...r.env.river.sp, liq: into.liq };
     if (into.burns) for (const s of r.st) s.hp = Math.max(1, Math.floor(s.hp * 0.7));
     E.log(st, p.id, 'create', key, `🌋 ${p.name} turns the river at ${key} into ${into.id}.`, now);
     E.hist(st, 'create', `${p.name} turned the river at ${E.regionName(st, key)} (${key}) into ${into.id}.`, key, now);
@@ -646,7 +647,7 @@ function doTransform(E, st, p, intent, now) {
   }
   if (into.mode === 'terrain' && (t.type === 'terrain' || t.type === 'env')) {
     if (r.t === into.terrain) E.fail(`${key} already is ${into.terrain}.`);
-    E.spend(p, into.sc || 2); const was = r.t; r.t = into.terrain; r.n = null;
+    E.slot(st, p, 'make'); const was = r.t; r.t = into.terrain; r.n = null;
     r.st = r.st.filter((s) => { const d = E.structDef(st, s.k) || {}; return !d.on || d.on.includes(r.t); });
     p.ms = (p.ms || 0) + 2; return `${key} changes from ${was} to ${into.terrain}.`;
   }

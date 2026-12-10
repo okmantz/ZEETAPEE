@@ -73,7 +73,7 @@ class FirebaseStore {
     let code = rid(5);
     for (let i = 0; i < 5; i++) { if (!(await get(ref(this.db, `codes/${code}`))).exists()) break; code = rid(5); }
     const now = this.now();
-    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
+    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, turnMs: o.turnMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
     st.set.max = o.mode === 'solo' ? 1 + (o.bots || 0) : (o.max || 8); st.set.code = code;
     E.addPlayer(st, this.uid, o.player.name, o.player.color, now, { race: o.player.race });
     addBots(st, o.bots || 0, now);
@@ -139,7 +139,7 @@ class FirebaseStore {
         const r = E.applyAction(st, this.uid, action, now);
         result = r;
         if (!r.ok) return; // abort
-        if (!['tick', 'mode', 'pos', 'seen', 'lock'].includes(action.a)) E.runBots(st, now, 2);
+        if (!['pos', 'seen', 'lock', 'mode'].includes(action.a)) E.runBots(st, now);
         return JSON.stringify(st);
       });
     } catch (e) { return { ok: false, error: 'Connection problem: ' + e.message }; }
@@ -179,7 +179,7 @@ class LocalStore {
   }
   async createCampaign(o) {
     const cid = 'local-' + rid(6), code = rid(5), now = this.now();
-    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
+    const st = E.newCampaign({ name: o.name, seed: seed32(), win: o.win, coronationMs: o.coronationMs, turnMs: o.turnMs, goal: o.goal, mode: o.mode || 'multi', host: this.uid, now });
     st.set.max = o.mode === 'solo' ? 1 + (o.bots || 0) : (o.max || 8); st.set.code = code;
     E.addPlayer(st, this.uid, o.player.name, o.player.color, now, { race: o.player.race });
     addBots(st, o.bots === undefined ? 1 : o.bots, now);
@@ -219,7 +219,7 @@ class LocalStore {
     const rec = this._load(cid); if (!rec) return { ok: false, error: 'Campaign missing.' };
     const now = this.now();
     const r = E.applyAction(rec.st, this.uid, action, now);
-    if (r.ok && !['tick', 'mode', 'pos', 'seen', 'lock'].includes(action.a)) E.runBots(rec.st, now, 2);
+    if (r.ok && !['pos', 'seen', 'lock', 'mode'].includes(action.a)) E.runBots(rec.st, now);
     if (r.ok) this._save(cid, rec);
     return r;
   }

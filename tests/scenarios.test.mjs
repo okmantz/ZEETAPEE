@@ -1,5 +1,5 @@
 // The persistent-campaign scenarios from the design brief, as executable tests.
-import * as E from '../js/engine.js';
+import * as E from './_free.mjs';
 import { genLocal } from '../js/local.js';
 import { KEYS, START, GOAL, RACE_KEYS, CONF, neighbors, dist } from '../js/data.js';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -17,7 +17,7 @@ const quiet = (st, k) => { st.regions[k].mon = []; };
   E.applyAction(st, 'c', { a: 'seen' }, T0 + 2000); c.pos = START;                 // Cleo logs off
   const d = { id: 'mdrag', k: 'dragon', hp: 220, by: null, rm: 1 }; st.regions[key].mon.push(d);
   let t = T0 + 3000; let razed = false;
-  for (let i = 0; i < 200 && !razed; i++) { t += 6 * CONF.BEAT_MS; E.applyAction(st, 'a', { a: 'tick' }, t); razed = st.log.some((l) => l.k === 'raze' && l.tg === 'c') || st.hist.some((h) => h.k === 'raze'); }
+  for (let i = 0; i < 200 && !razed; i++) { t += 6 * CONF.BEAT_MS; E.applyAction(st, 'c', { a: 'endturn' }, t); razed = st.log.some((l) => l.k === 'raze' && l.tg === 'c') || st.hist.some((h) => h.k === 'raze'); }
   ok(razed, 'the roaming dragon attacked Cleo’s watchtower while she was away (log + chronicle)');
   const dg = E.digestFor(st, 'c'); ok(dg.length > 0, '“while you were away” digest is not empty for Cleo');
 }
@@ -70,15 +70,14 @@ const quiet = (st, k) => { st.regions[k].mon = []; };
 {
   const st = mk(); E.addPlayer(st, 'a', 'Ann', '#f00', T0, { race: 'human' }); const p = st.players.a; p.pos = START;
   const snap = JSON.stringify(st);
-  const pv = E.previewAction(st, 'a', { a: 'move', to: Object.values(neighbors(START))[0] }, T0 + 1); ok(pv.ok && pv.ap >= 1, 'preview reports the energy cost');
+  const pv = E.previewAction(st, 'a', { a: 'move', to: Object.values(neighbors(START))[0] }, T0 + 1); ok(pv.ok, 'preview says a move is possible (and free)');
   ok(JSON.stringify(st) === snap, 'preview never changes the world');
-  const bad = E.previewAction(st, 'a', { a: 'build', kind: 'castle' }, T0 + 1); ok(!bad.ok && bad.error.length > 8, 'preview explains why something is not allowed: ' + bad.error);
+  const bad = E.previewAction(st, 'a', { a: 'build', kind: 'zzz' }, T0 + 1); ok(!bad.ok && bad.error.length > 8, 'preview explains why something is not allowed: ' + bad.error);
   const key = KEYS.find((k) => st.regions[k].t === 'forest' && !st.regions[k].po.length && !st.regions[k].mon.length); p.pos = key; const L = genLocal(st, key); const n = L.nodes[0];
   ok(!E.applyAction(st, 'a', { a: 'harvest', node: n.id, at: [n.x + 12, n.z] }, T0 + 2).ok, 'out of reach → refused');
   ok(E.applyAction(st, 'a', { a: 'harvest', node: n.id, at: [n.x + 1, n.z] }, T0 + 3).ok, 'in reach → harvested');
   ok(/regrows/.test(E.applyAction(st, 'a', { a: 'harvest', node: n.id, at: [n.x + 1, n.z] }, T0 + 4).error), 'depleted until it regrows');
   ok(E.applyAction(st, 'a', { a: 'harvest', node: n.id, at: [n.x + 1, n.z] }, T0 + 4 + CONF.REGROW_MS + 10).ok, 'regrown after 6 h');
-  st.players.a.ap = 0; st.players.a.apT = T0 + 5; ok(/energy/i.test(E.applyAction(st, 'a', { a: 'gather' }, T0 + 5).error), 'no energy → refused with a plain reason');
 }
 // ---------- 7. races really are different ----------
 {
@@ -107,7 +106,7 @@ const quiet = (st, k) => { st.regions[k].mon = []; };
   ok(st.hist.length <= CONF.HIST_MAX && st.log.length <= CONF.LOG_MAX, 'chronicle and log are capped');
   const a = E.newCampaign({ name: 'D', seed: 31337, now: T0 }), b = E.newCampaign({ name: 'D', seed: 31337, now: T0 }); ok(JSON.stringify(a) === JSON.stringify(b), 'campaign generation is deterministic');
   // old v1 saves upgrade cleanly
-  const old = E.newCampaign({ name: 'Old', seed: 3, now: T0 }); delete old.v; delete old.poSeeded; delete old.passes; delete old.hist; for (const r of Object.values(old.regions)) delete r.po; E.ensureState(old, T0); ok(old.v === 2 && old.passes.length > 0 && Object.values(old.regions).some((r) => r.po.length), 'v1 campaigns migrate to v2');
+  const old = E.newCampaign({ name: 'Old', seed: 3, now: T0 }); delete old.v; delete old.poSeeded; delete old.passes; delete old.hist; for (const r of Object.values(old.regions)) delete r.po; E.ensureState(old, T0); ok(old.v === 3 && old.passes.length > 0 && Object.values(old.regions).some((r) => r.po.length), 'v1 campaigns migrate to v2');
 }
 // ---------- 10. text play still works (SMS) ----------
 {

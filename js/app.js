@@ -1,9 +1,12 @@
 // Zeetapee: The Last Key — app shell: lobby, hero select, map + explore views, HUD, action sheets.
-// Two layers, one persistent campaign:  🗺️ Map (choose where to go)  ·  🌲 Explore (walk around inside a territory).
+// Two layers, one persistent campaign: the 3D world map (choose where to go) and the explorer (walk around inside a territory).
+// It is a turn-based game: on your turn you may move once and create once. Nothing costs anything.
 import { createStore } from './store.js';
 import * as E from './engine.js';
 import * as D from './data.js';
-import { WorldMap } from './worldmap.js';
+import { World3D } from './world3d.js';
+import { installIcons, icon, plain } from './icons.js';
+installIcons();
 import * as W from './world.js';
 import { renderSettings, prefs, applyPrefs } from './settings.js';
 import { Explore3D } from './explore3d.js';
@@ -25,11 +28,13 @@ function toast(msg, kind = '') {
 const me = () => G && G.st && G.st.players[store.uid];
 const fmt = (n) => Math.floor(n);
 const assetUrl = (f) => new URL('assets/' + f, document.baseURI).href;
-const costChips = (cost, p) => Object.entries(cost).map(([k, v]) => `<span class="cost ${p && (p.res[k] || 0) < v ? 'no' : ''}">${v}${D.RES[k].e}</span>`).join('');
+const costChips = () => '';
+const _unusedCostChips = (cost, p) => Object.entries(cost).map(([k, v]) => `<span class="cost ${p && (p.res[k] || 0) < v ? 'no' : ''}">${v}${D.RES[k].e}</span>`).join('');
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return h ? `${h}h ${m}m` : `${m}:${String(r).padStart(2, '0')}`; };
 const ownerName = (st, id) => (st.players[id] || {}).name || 'Unclaimed';
 const raceOf = (p) => D.RACES[p && p.race] || D.RACES.human;
-const costText = (c) => Object.entries(c || {}).map(([k, v]) => `${v}${D.RES[k].e}`).join(' ');
+const costText = () => '';
+const _unusedCostText = (c) => Object.entries(c || {}).map(([k, v]) => `${v}${D.RES[k].e}`).join(' ');
 const NEEDS_AT = new Set(['harvest', 'search', 'investigate', 'delve', 'raid', 'quest']);
 const seenGuide = () => { try { return localStorage.getItem('zp:guided') === '1'; } catch { return true; } };
 const setGuide = () => { try { localStorage.setItem('zp:guided', '1'); } catch { /* ignore */ } };
@@ -110,7 +115,8 @@ function createDialog(mode) {
     <div class="goals" id="goals">${Object.entries(D.VICTORY).map(([k, v], i) => `<button class="goal ${i === 0 ? 'on' : ''}" data-v="${k}"><span>${v.e}</span><b>${v.n}</b><small>${esc(v.d)}</small></button>`).join('')}</div>
     <details class="adv"><summary>⚙️ Advanced options</summary>
       <div id="tgW" style="display:none"><label class="f" id="tgL">Target</label><select id="tg"></select></div>
-      <div id="corWrap"><label class="f">Coronation — how long the first hero to reach P must hold it</label><select id="cor">${D.CORONATIONS.map((c, i) => `<option value="${c.ms}" ${i === 1 ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div>
+      <div id="corWrap"><label class="f">The Last Key</label><select id="cor"><option value="1" selected>Hold P through one full round to be crowned</option><option value="0">Crowned the moment you reach P</option></select></div>
+      <label class="f">Turn timer</label><select id="tm">${D.CONF.TURN_OPTIONS.map(([ms, l]) => `<option value="${ms}" ${ms === (solo ? 0 : 86400000) ? 'selected' : ''}>${l}</option>`).join('')}</select>
       ${solo ? '' : `<label class="f">Max players</label><select id="mx">${[2, 3, 4, 5, 6, 8].map((n) => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
       <label class="f">AI rivals</label><select id="bots">${[0, 1, 2, 3].map((n) => `<option ${n === (solo ? 1 : 0) ? 'selected' : ''}>${n}</option>`).join('')}</select>
     </details>
@@ -127,12 +133,12 @@ function createDialog(mode) {
     upd();
     $('#go', b).onclick = async () => {
       const name = $('#cn', b).value.trim() || `${store.name}’s Realm`; const bots = parseInt($('#bots', b).value, 10); const max = solo ? 1 + bots : parseInt($('#mx', b).value, 10);
-      const goal = D.VICTORY[win].goals ? parseInt($('#tg', b).value, 10) : null; const cor = parseInt($('#cor', b).value, 10);
+      const goal = D.VICTORY[win].goals ? parseInt($('#tg', b).value, 10) : null; const cor = parseInt($('#cor', b).value, 10); const tm = parseInt($('#tm', b).value, 10);
       closeSheet();
       const race = await heroSelect({ campaign: name, players: 1 + bots, max, bg: assetUrl('maps/celestial-1600.webp') });
       if (!race) return createDialog(mode);
       try {
-        const cid = await store.createCampaign({ name, win, coronationMs: cor, goal, max, bots, mode, player: { name: store.name, color: D.PLAYER_COLORS[0], race } });
+        const cid = await store.createCampaign({ name, win, coronationMs: cor, turnMs: tm, goal, max, bots, mode, player: { name: store.name, color: D.PLAYER_COLORS[0], race } });
         location.hash = '#/c/' + encodeURIComponent(cid);
       } catch (e) { toast(e.message, 'bad'); }
     };
@@ -165,7 +171,7 @@ async function enterGame(cid) {
   }
   G = { cid, st: null, sel: null, sheetId: null, arg: null, chat: [], lastLog: -1, tab: 'chat', lastText: '', ticking: false, view: 'map', near: null, nearList: [], arrive: null };
   buildGameDom();
-  world = new WorldMap($('#stage'), { onPick: (k) => select(k), onBetween: (id) => { G.arg = id; showSheet('between'); }, style: prefs().map });
+  world = new World3D($('#stage'), { onPick: (k) => select(k), onBetween: (id) => { G.arg = id; showSheet('between'); }, style: prefs().map });
   world.onStyle = (id) => prefs({ map: id });
   world.setFrontier(!!prefs().frontier); world.onFrontier = (on) => prefs({ frontier: on });
   G.unsub = store.subscribe(cid, { state: onState, chat: (c) => { G.chat = c; if (G.sheetId === 'chat') refreshChat(); }, error: (e) => toast('Sync error: ' + (e.message || e), 'bad') });
@@ -185,26 +191,54 @@ function buildGameDom() {
   app.innerHTML = `<div class="game" id="game">
     <div id="stage"></div><div id="exstage"></div>
     <div class="hud hud-top">
-      <div class="bar"><button class="ibtn" id="bMenu" aria-label="Menu">☰</button><button class="ttl" id="bTtl"><b id="tName">…</b><small id="tSub"></small></button>
-        <button class="ibtn" id="bPlayers" aria-label="Players and alliances">👥</button><button class="ibtn" id="bChat" aria-label="Chat and activity">💬<i id="chatDot" class="dot" hidden></i></button><button class="ibtn" id="bHelp" aria-label="How to play">❓</button></div>
-      <div class="res"><div class="chips" id="chips"></div><button class="energy" id="bEnergy" aria-label="Energy"><div class="apbar"><i id="apFill"></i></div><div class="apt" id="apTxt"></div></button></div>
+      <div class="bar"><button class="ibtn" id="bMenu" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <button class="ttl" id="bTtl"><b id="tName">…</b><small id="tSub"></small></button>
+        <button class="turnpill" id="turnPill" aria-label="Turn"><span class="tdot"></span><span id="tTxt"></span></button>
+        <button class="ibtn" id="bPlayers" aria-label="Players and alliances">${icon('people')}</button><button class="ibtn" id="bChat" aria-label="Chat and activity">${icon('chat')}<i id="chatDot" class="dot" hidden></i></button><button class="ibtn" id="bHelp" aria-label="How to play">${icon('help')}</button></div>
+      <div class="turnbar" id="turnBar"></div>
       <button class="hint" id="hint"></button><div id="banner"></div>
     </div>
     <div class="feed" id="feed"></div>
     <div class="exui" id="exui" hidden>
       <div class="exname" id="exname"></div>
       <canvas id="mini" class="minimap" width="150" height="150"></canvas>
-      <div class="exbtns"><button id="exMap" aria-label="Back to map"><span>🗺️</span>Map</button><button id="exBuild" aria-label="Build"><span>🏗️</span>Build</button><button id="exFight" aria-label="Army and magic"><span>🛡️</span>Army</button><button id="exMore" aria-label="More"><span>⋯</span>More</button></div>
+      <div class="exbtns"><button id="exMap" aria-label="Back to the world map">${icon('map')}<span>Map</span></button><button id="exFight" aria-label="Army and magic">${icon('shield')}<span>Army</span></button><button id="exMore" aria-label="More">${icon('more')}<span>More</span></button></div>
       <div class="joy" id="joy"><i></i></div>
       <div class="ctx" id="ctx"></div>
     </div>
     <div class="hud hud-bot" id="hudBot"><div id="tilep"></div><div class="dock" id="dock"></div></div>
+    <form class="cbar" id="cbar" autocomplete="off">
+      <button type="button" class="cwhere" id="cWhere" aria-label="Where to create"><span id="cWhereT">Here</span></button>
+      <input id="cText" maxlength="280" placeholder="Create anything…  “summon a dragon”, “raise a stone wall”" enterkeyhint="send" autocapitalize="off">
+      <button class="csend" id="cGo" type="submit" aria-label="Make it real">${icon('magic')}</button>
+    </form>
   </div>`;
   $('#bMenu').onclick = () => showSheet('menu'); $('#bTtl').onclick = () => showSheet('menu'); $('#bChat').onclick = () => showSheet('chat');
-  $('#bPlayers').onclick = () => showSheet('allies'); $('#bHelp').onclick = () => guideSheet(); $('#bEnergy').onclick = () => showSheet('energy');
+  $('#bPlayers').onclick = () => showSheet('allies'); $('#bHelp').onclick = () => guideSheet(); $('#turnPill').onclick = () => showSheet('energy');
   $('#hint').onclick = () => { const h = G.hintAct; if (h) h(); };
-  $('#exMap').onclick = () => leaveExplore(); $('#exBuild').onclick = () => showSheet('build'); $('#exFight').onclick = () => showSheet('army'); $('#exMore').onclick = () => showSheet('more');
+  $('#exMap').onclick = () => leaveExplore(); $('#exFight').onclick = () => showSheet('army'); $('#exMore').onclick = () => showSheet('more');
+  $('#cbar').onsubmit = (e) => { e.preventDefault(); createFromBar(); };
+  $('#cWhere').onclick = () => keyPicker();
   setupJoystick();
+}
+/* ---- the create bar: type anything, optionally pick a key (default: the key you stand on) ---- */
+const hasKeyInText = (t) => /\b(on|at|in|onto|upon)\s+(?:key\s+|the\s+key\s+)?[a-z]\b/i.test(t) || /\b(here|ahead|north|south|east|west|left|right|up|down)\b/i.test(t);
+async function createFromBar() {
+  if (!G || !G.st) return; const inp = $('#cText'); let t = inp.value.trim(); if (!t) { inp.focus(); return; }
+  if (G.cbKey && !hasKeyInText(t)) t += ` on ${G.cbKey}`;
+  const r = E.parseCommand(t, G.st, store.uid); if (!r.act) { toast(r.error || 'Describe what you imagine.', 'bad'); return; }
+  const res = await doAct(r.act);
+  if (res && res.ok) { inp.value = ''; G.cbKey = null; renderCbar(); if (ex && G.view === 'explore') ex.burst('magic'); }
+}
+function renderCbar() {
+  const el = $('#cWhereT'); if (!el || !G || !G.st) return; const p = me(); if (!p) return;
+  el.textContent = G.cbKey ? `On ${G.cbKey}` : `Here · ${p.pos}`; $('#cWhere').classList.toggle('far', !!G.cbKey && G.cbKey !== p.pos);
+}
+function keyPicker() {
+  const p = me(); const rows = D.ROWS || ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  const html = `<p class="muted" style="margin-top:0">Where should it appear? Anywhere on the keyboard — you are at <b>${p.pos}</b>. Z stays a sanctuary.</p><div class="kpick">${rows.map((r) => `<div>${[...r].map((k) => `<button data-k="${k}" class="${k === (G.cbKey || p.pos) ? 'on' : ''} ${k === p.pos ? 'me' : ''}">${k}</button>`).join('')}</div>`).join('')}</div>
+    <button class="btn ghost full" id="kHere" style="margin-top:12px">Back to “here” (${p.pos})</button>`;
+  openSheet('Create on which key?', html, { onMount: (b) => { b.querySelectorAll('.kpick button').forEach((x) => x.onclick = () => { G.cbKey = x.dataset.k === p.pos ? null : x.dataset.k; closeSheet(); renderCbar(); $('#cText').focus(); }); $('#kHere', b).onclick = () => { G.cbKey = null; closeSheet(); renderCbar(); }; } });
 }
 function onActClick(e) {
   const b = e.target.closest('[data-a]'); if (!b || !G) return;
@@ -237,6 +271,9 @@ function onState(st) {
     }
     G.lastLog = maxI;
   }
+  const myTurn = !st.tn || st.tn.uid === store.uid;
+  if (!first && G.wasMine === false && myTurn) { toast('Your turn. Move once, create once.', 'epic'); try { navigator.vibrate && navigator.vibrate(60); } catch { /* ignore */ } }
+  G.wasMine = myTurn;
   const np = p.pos;
   if (!first && prevPos && prevPos !== np) { arrivalCard(np); world.focus(np); if (G.view === 'explore' && ex) reloadExplore(G.arrive); G.arrive = null; }
   else if (G.view === 'explore' && ex) ex.update(st, store.now());
@@ -250,39 +287,36 @@ function arrivalCard(k) {
 }
 function pushFeed(m) { const f = $('#feed'); if (!f) return; const d = document.createElement('div'); d.textContent = m; f.appendChild(d); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => d.remove(), 9000); }
 
-function renderAll() { renderHUD(); renderHint(); renderDock(); renderTilePanel(); refreshHighlights(); refreshLiveSheet(); if (G.view === 'explore') renderCtx(); }
+function renderAll() { renderHUD(); renderHint(); renderDock(); renderTilePanel(); refreshHighlights(); refreshLiveSheet(); renderCbar(); if (G.view === 'explore') renderCtx(); }
 
 function renderHUD() {
   const st = G.st, p = me(); if (!p) return; const now = store.now();
   $('#tName').textContent = st.name;
   const R = raceOf(p);
-  $('#tSub').textContent = `${R.e} ${p.name} · ${D.VICTORY[st.set.win] ? D.VICTORY[st.set.win].n : ''}`;
-  $('#chips').innerHTML = Object.entries(D.RES).map(([k, r]) => `<span title="${r.n}">${r.e} ${fmt(p.res[k])}</span>`).join('') + `<span title="Renown">⭐ ${p.renown || 0}</span>`;
-  $('#game').classList.toggle('saga', p.mode === 'saga'); $('#game').classList.toggle('ex', G.view === 'explore');
+  $('#tSub').textContent = `${p.name} the ${R.n}${D.VICTORY[st.set.win] ? ' · ' + D.VICTORY[st.set.win].n : ''}`;
+  $('#game').classList.toggle('ex', G.view === 'explore');
+  const tn = st.tn || { uid: store.uid, n: 1, mv: 0, cr: 0 }; const mine = tn.uid === store.uid; const cur = st.players[tn.uid];
+  $('#game').classList.toggle('waiting', !mine);
+  $('#tTxt').textContent = mine ? 'Your turn' : `${cur ? cur.name : '…'}'s turn`;
+  $('#turnPill').classList.toggle('mine', mine);
+  const slot = (on, label, ic) => `<span class="slot ${on ? 'ready' : 'used'}">${icon(ic)}<b>${label}</b><i>${on ? 'ready' : 'used'}</i></span>`;
+  const left = (st.set.turnMs && tn.t) ? Math.max(0, tn.t + st.set.turnMs - now) : 0;
+  $('#turnBar').innerHTML = `<span class="rd">Round ${tn.n}</span>` + (mine
+    ? `${slot(!tn.mv, 'Move', 'compass')}${slot(!tn.cr, 'Create', 'magic')}<button class="endturn" id="endTurn">End turn</button>`
+    : `<span class="wait">${cur && cur.bot ? 'Rivals are playing…' : 'Waiting for ' + esc(cur ? cur.name : 'the next player') + (left ? ' · ' + clock(left) : '')}</span>`)
+    + (st.set.turnMs && mine && left ? `<span class="tleft" id="tLeft">${icon('hourglass')}${clock(left)}</span>` : '');
+  const et = $('#endTurn'); if (et) et.onclick = () => doAct({ a: 'endturn' });
   const b = $('#banner');
   if (st.crown) {
-    const h = st.players[st.crown.uid]; const left = st.crown.since + st.set.coronationMs - now;
-    b.innerHTML = `<div class="banner">👑 <b>${esc(h ? h.name : '?')}</b> holds the Last Key (${D.GOAL})${st.set.coronationMs ? ` — crowned in <b id="cLeft">${clock(left)}</b>. Stop them!` : ''}</div>`;
+    const h = st.players[st.crown.uid];
+    b.innerHTML = `<div class="banner">${icon('crown')}<span><b>${esc(h ? h.name : '?')}</b> holds the Last Key (${D.GOAL})${st.set.coronationMs ? ' and is crowned if they hold it until their next turn. Stop them.' : '.'}</span></div>`;
   } else b.innerHTML = '';
-  tickAP();
-}
-function tickAP() {
-  const p = me(); if (!p) return; const now = store.now(); const ap = E.apOf(p, now), cap = E.capOf(p);
-  $('#apFill').style.width = Math.min(100, (ap / cap) * 100) + '%';
-  let note = '';
-  if (p.mode === 'saga') note = E.sagaActive(p, now) ? ' 🔥' : '';
-  else if (ap < cap) { const frac = ap - Math.floor(ap); note = ` · +1 in ${clock((1 - frac) * D.CONF.QUICK_MS)}`; }
-  $('#apTxt').innerHTML = `<b>⚡ ${fmt(ap)}/${cap}</b><small>${note}</small>`;
 }
 function tick() {
   if (!G || !G.st) return;
-  tickAP();
   const st = G.st, now = store.now();
-  if (st.crown) {
-    const left = st.crown.since + st.set.coronationMs - now; const el = $('#cLeft'); if (el) el.textContent = clock(left);
-    if (left <= 0 && !G.ticking && me()) { G.ticking = true; store.act(G.cid, { a: 'tick' }).finally(() => setTimeout(() => { G && (G.ticking = false); }, 4000)); }
-  }
-  if (!(G.beat > now - 60000) && me()) { G.beat = now; if (now - st.wt > D.CONF.BEAT_MS) store.act(G.cid, { a: 'tick' }); } // let the living world catch up
+  const el = $('#tLeft'); if (el && st.tn && st.set.turnMs) el.lastChild.textContent = clock(Math.max(0, st.tn.t + st.set.turnMs - now));
+  if (st.set.turnMs && st.tn && now - st.tn.t > st.set.turnMs + 1500 && !G.ticking && me()) { G.ticking = true; store.act(G.cid, { a: 'tick' }).finally(() => setTimeout(() => { G && (G.ticking = false); }, 4000)); }
 }
 
 /* ---------------- "what should I do?" ---------------- */
@@ -296,20 +330,20 @@ function pathTo(st, p, target) { // breadth-first search over steps and known pa
   const path = []; let k = target; while (k !== null) { path.unshift(k); k = prev[k]; } return path;
 }
 function nextHint(st, p, now) {
-  const w = st.set.win; const ap = E.apOf(p, now);
-  if (st.crown && st.crown.uid !== p.id) { const h = st.players[st.crown.uid]; return { t: `👑 ${h ? h.name : 'Someone'} holds ${D.GOAL}! Go stop them.`, act: () => { const path = pathTo(st, p, D.GOAL); if (path && path[1]) select(D.GOAL); } }; }
-  if (ap < 1) return { t: '⚡ Out of energy — it refills on its own. Tap to see how.', act: () => showSheet('energy') };
-  if (p.quest) { const q = p.quest; return { t: `📜 ${q.txt} (${q.have}/${q.need})`, act: () => showSheet('journal') }; }
+  const w = st.set.win; const tn = st.tn || {}; const mine = !tn.uid || tn.uid === p.id;
+  if (!mine) { const c = st.players[tn.uid]; return { t: `${c ? c.name : 'Another player'} is taking their turn.`, act: null }; }
+  if (st.crown && st.crown.uid !== p.id) { const h = st.players[st.crown.uid]; return { t: `${h ? h.name : 'Someone'} holds ${D.GOAL}. Stop them: block the road or send a beast.`, act: () => select(D.GOAL) }; }
+  if (tn.mv && tn.cr) return { t: 'Both actions used. End your turn.', act: () => doAct({ a: 'endturn' }) };
+  if (p.quest) { const q = p.quest; return { t: `${q.txt} (${q.have}/${q.need})`, act: () => showSheet('journal') }; }
   if (w === 'race') {
     const path = pathTo(st, p, D.GOAL);
-    if (p.pos === D.GOAL) return { t: '👑 You stand on the Last Key! Hold it.', act: null };
-    if (path) return { t: `🏁 Reach the Last Key (${D.GOAL}) — ${path.length - 1} step${path.length > 2 ? 's' : ''} away. Tap to go.`, act: () => showSheet('move') };
-    return { t: `🌊 The way to ${D.GOAL} is cut off — build a 🌉 bridge or cast a spell.`, act: () => showSheet('magic') };
+    if (p.pos === D.GOAL) return { t: 'You stand on the Last Key. Hold it until your next turn.', act: null };
+    if (path) return { t: tn.mv ? `Move used. Create something to help or hinder, then end your turn.` : `Reach the Last Key (${D.GOAL}), ${path.length - 1} step${path.length > 2 ? 's' : ''} away. Tap to go.`, act: () => (tn.mv ? $('#cText').focus() : showSheet('move')) };
+    return { t: `The way to ${D.GOAL} is cut off. Create a bridge, a passage, or a spell.`, act: () => $('#cText').focus() };
   }
-  if (w === 'conquest') { const n = E.ownedKeys(st, p.id).length; return { t: `🏰 Rule ${st.set.goal} territories — you hold ${n}. Claim land with a 🚩 banner or castle.`, act: () => (G.view === 'explore' ? showSheet('build') : enterExplore()) }; }
-  if (w === 'renown') return { t: `⭐ Earn ${st.set.goal} renown (${p.renown || 0}) — explore ruins, delve caves, slay monsters.`, act: () => (G.view === 'explore' ? null : enterExplore()) };
-  if (G.view === 'map' && p.res.gold < 20) return { t: '🌲 Step inside the territory and gather some resources.', act: () => enterExplore() };
-  return { t: '🌍 Sandbox: build, explore and reshape the world however you like.', act: () => showSheet('more') };
+  if (w === 'conquest') { const n = E.ownedKeys(st, p.id).length; return { t: `Rule ${st.set.goal} territories. You hold ${n}. Create a castle or raise a banner.`, act: () => $('#cText').focus() }; }
+  if (w === 'renown') return { t: `Earn ${st.set.goal} renown (${p.renown || 0}). Explore ruins, delve caves, slay monsters.`, act: () => (G.view === 'explore' ? null : enterExplore()) };
+  return { t: 'Sandbox: create and reshape the world however you like.', act: () => $('#cText').focus() };
 }
 function renderHint() {
   const el = $('#hint'); const p = me(); if (!p) return; const h = nextHint(G.st, p, store.now()); G.hintAct = h.act; el.textContent = h.t; el.classList.toggle('tap', !!h.act);
@@ -317,8 +351,8 @@ function renderHint() {
 
 /* ---------------- dock (map view) ---------------- */
 function renderDock() {
-  const items = [['🧭', 'Travel', 'move'], ['🌲', 'Explore', 'explore'], ['✨', 'Imagine', 'imagine'], ['🏗️', 'Build', 'build'], ['⚔️', 'Fight', 'fight'], ['⋯', 'More', 'more']];
-  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}" class="${id === 'explore' || id === 'imagine' ? 'hot' : ''}"><span>${e}</span>${l}</button>`).join('');
+  const items = [['compass', 'Travel', 'move'], ['tree', 'Explore', 'explore'], ['magic', 'Create', 'imagine'], ['sword', 'Fight', 'fight'], ['more', 'More', 'more']];
+  $('#dock').innerHTML = items.map(([e, l, id]) => `<button data-d="${id}" class="${id === 'imagine' ? 'hot' : ''}">${icon(e)}<span>${l}</span></button>`).join('');
   document.querySelectorAll('#dock button').forEach((b) => b.onclick = () => dockTap(b.dataset.d));
   $('#hudBot').style.display = G.view === 'map' ? '' : 'none';
 }
@@ -373,9 +407,8 @@ function preview(act) {
 }
 function previewLine(pr) {
   if (!pr) return '';
-  if (!pr.ok) return `<span class="pv no">🚫 ${esc(pr.error)}</span>`;
-  const bits = []; if (pr.ap) bits.push(`${Math.ceil(pr.ap)}⚡`); if (pr.cost && Object.keys(pr.cost).length) bits.push(costText(pr.cost));
-  return `<span class="pv ok">${bits.length ? 'Costs ' + bits.join(' · ') : 'Free'}</span>`;
+  if (!pr.ok) return `<span class="pv no">${esc(pr.error)}</span>`;
+  return `<span class="pv ok">Free</span>`;
 }
 
 /* ================================================================== */
@@ -388,7 +421,7 @@ function select(k) {
 }
 function moveInfo(k) {
   const p = me(); if (!E.routesFrom(G.st, p, p.pos).some((r) => r.to === k)) return null;
-  const pr = preview({ a: 'move', to: k }); return pr.ok ? { cost: Math.ceil(pr.ap) } : { err: pr.error };
+  const pr = preview({ a: 'move', to: k }); return pr.ok ? { cost: 0 } : { err: pr.error };
 }
 function refreshHighlights() {
   const p = me(), st = G.st; if (!p || !world) return;
@@ -411,14 +444,14 @@ function renderTilePanel() {
   ].join('');
   const acts = []; const mi = moveInfo(k);
   const route = E.routesFrom(st, p, p.pos).find((x) => x.to === k);
-  if (mi && !mi.err) acts.push(`<button class="btn" data-a="${aj({ a: 'move', to: k })}">${route.via === 'pass' ? '🕳️ Hidden path' : D.DIR_EMOJI[D.dirBetween(p.pos, k)] + ' Go here'} · ${mi.cost}⚡${r.mon.some((m) => !m.by) ? ' ⚠️' : ''}</button>`);
+  if (mi && !mi.err) acts.push(`<button class="btn" data-a="${aj({ a: 'move', to: k })}">${route.via === 'pass' ? '🕳️ Hidden path' : D.DIR_EMOJI[D.dirBetween(p.pos, k)] + ' Go here'}${r.mon.some((m) => !m.by) ? ' ⚠️' : ''}</button>`);
   else if (mi && mi.err) acts.push(`<button class="btn ghost" disabled>🚫 ${esc(mi.err.slice(0, 48))}</button>`);
   if (k === p.pos) acts.push(`<button class="btn" id="bEnter">🌲 Explore inside</button>`);
   if (dd <= 1 && k !== D.START && k !== p.pos) acts.push(`<button class="btn ghost" data-a="${aj({ a: 'attack', key: k })}">⚔️ Attack</button>`);
   if (dd >= 1 && dd <= 2 && k !== D.START && k !== D.GOAL) acts.push(`<button class="btn ghost" id="bMagicHere">🔮 Reshape land</button>`);
   if (dd >= 1 && dd <= 2 && k !== D.START) acts.push(`<button class="btn ghost" id="bUnleash">🐉 Unleash a beast</button>`);
   const portals = (kk) => st.regions[kk].st.some((s) => (D.STRUCTS[s.k] || {}).portal && E.isAlly(st, s.by, p.id));
-  if (k !== p.pos && portals(k) && portals(p.pos)) acts.push(`<button class="btn" data-a="${aj({ a: 'portal', to: k })}">🚪 Portal · 1⚡</button>`);
+  if (k !== p.pos && portals(k) && portals(p.pos)) acts.push(`<button class="btn" data-a="${aj({ a: 'portal', to: k })}">🚪 Portal</button>`);
   const wd = W.WORLD[k];
   el.innerHTML = `<div class="tilep"><div class="tp-art" style="background-image:linear-gradient(180deg,rgba(10,9,24,0) 30%,rgba(10,9,24,.92)),url(${assetUrl(W.territoryArt(k))})"><button class="x" id="tpX" aria-label="Close">✕</button><b class="tp-k">${k}</b><h4>${esc(E.regionName(st, k))}</h4><small>${T.e} ${T.n}${r.t !== wd.terrain ? ' · reshaped' : ''} · ${esc(wd.tag)}</small></div>
     <div class="tp-b">${r.dc ? `<p>📜 “${esc(r.dc)}”</p>` : `<p class="muted mini lore">${esc(wd.lore)}</p>`}<p class="muted mini">${own ? 'Ruled by ' + esc(ownerName(st, own)) + ' · ' : ''}${r.st.length}/4 buildings</p>
@@ -486,7 +519,7 @@ function renderCtx() {
   if (!items.length) { el.innerHTML = `<div class="ctxhint">Walk up to something — trees, caves, villages, beasts…</div>`; return; }
   el.innerHTML = items.map((it, i) => {
     const pr = it.act ? preview(it.act) : null;
-    return `<button class="ctxbtn ${i === 0 ? 'main' : 'sub'} ${it.off || (pr && !pr.ok) ? 'dim' : ''}" data-ci="${i}"><span class="ce">${it.e}</span><span class="cl"><b>${esc(it.l)}</b>${it.off ? `<small>${it.off}</small>` : pr ? `<small>${pr.ok ? (pr.ap ? Math.ceil(pr.ap) + '⚡' : '') + (pr.cost && Object.keys(pr.cost).length ? ' ' + costText(pr.cost) : '') : esc(pr.error.slice(0, 40))}</small>` : ''}</span></button>`;
+    return `<button class="ctxbtn ${i === 0 ? 'main' : 'sub'} ${it.off || (pr && !pr.ok) ? 'dim' : ''}" data-ci="${i}"><span class="ce">${it.e}</span><span class="cl"><b>${esc(it.l)}</b>${it.off ? `<small>${it.off}</small>` : pr ? `<small>${pr.ok ? '' + (pr.cost && Object.keys(pr.cost).length ? ' ' + costText(pr.cost) : '') : esc(pr.error.slice(0, 40))}</small>` : ''}</span></button>`;
   }).join('');
   el.querySelectorAll('.ctxbtn').forEach((b) => b.onclick = () => ctxRun(+b.dataset.ci));
 }
@@ -537,13 +570,13 @@ const sheets = {
   move: (st, p) => {
     const n = D.neighbors(p.pos);
     const cell = (d) => { const k = n[d]; if (!k) return '<div></div>'; const mi = moveInfo(k); const r = st.regions[k]; const mon = r.mon.some((m) => !m.by);
-      return `<button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: k })}" data-close-after><b>${D.DIR_EMOJI[d]}</b>${k} ${D.TERRAIN[r.t].e}<small>${mi && mi.err ? '🚫' : mi.cost + '⚡'}${mon ? ' ⚠️' : ''}</small><small class="nm">${esc(E.regionName(st, k).slice(0, 14))}</small></button>`; };
-    const passes = E.routesFrom(st, p, p.pos).filter((r) => r.via === 'pass').map((r) => { const mi = moveInfo(r.to); return `<div class="it"><span style="font-size:24px">🕳️</span><div class="grow"><b>${esc(r.name)}</b><br><small class="muted">to ${r.to} · ${esc(E.regionName(st, r.to))}</small></div><button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: r.to })}" data-close-after>${mi && !mi.err ? mi.cost + '⚡' : '🚫'} Go</button></div>`; }).join('');
+      return `<button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: k })}" data-close-after><b>${D.DIR_EMOJI[d]}</b>${k} ${D.TERRAIN[r.t].e}<small>${mi && mi.err ? 'blocked' : ''}${mon ? ' ⚠️' : ''}</small><small class="nm">${esc(E.regionName(st, k).slice(0, 14))}</small></button>`; };
+    const passes = E.routesFrom(st, p, p.pos).filter((r) => r.via === 'pass').map((r) => { const mi = moveInfo(r.to); return `<div class="it"><span style="font-size:24px">🕳️</span><div class="grow"><b>${esc(r.name)}</b><br><small class="muted">to ${r.to} · ${esc(E.regionName(st, r.to))}</small></div><button ${mi && mi.err ? 'disabled' : ''} data-a="${aj({ a: 'move', to: r.to })}" data-close-after>Go</button></div>`; }).join('');
     const path = st.set.win === 'race' ? pathTo(st, p, D.GOAL) : null; const nxt = path && path[1];
     return { title: `🧭 Travel from ${p.pos}`, html: `<div class="dpad"><div></div>${cell('up')}<div></div>${cell('left')}<div class="mid">📍<small>${p.pos}</small></div>${cell('right')}<div></div>${cell('down')}<div></div></div>
       ${nxt ? `<button class="btn gold full" style="margin-top:12px" data-a="${aj({ a: 'move', to: nxt })}" data-close-after>🏁 Next step toward ${D.GOAL}: ${nxt}</button>` : ''}
       ${passes ? `<h4 class="sh">Hidden paths you know</h4><div class="list">${passes}</div>` : ''}
-      <p class="muted mini" style="text-align:center">One key at a time. Rough terrain costs more ⚡. Tap a key on the map for details. Explore inside a territory to find secret passages that skip whole regions.</p>` };
+      <p class="muted mini" style="text-align:center">One key at a time, and moving is free. Tap a key on the map for details. Explore inside a territory to find secret passages that skip whole regions.</p>` };
   },
 
   build: (st, p) => {
@@ -560,7 +593,7 @@ const sheets = {
   magic: (st, p) => {
     const tgt = G.sel && D.dist(p.pos, G.sel) <= 2 ? G.sel : p.pos;
     const sacred = tgt === D.START || tgt === D.GOAL;
-    const html = `<p class="muted" style="margin-top:0">Target: <b>Key ${tgt}</b> (${D.TERRAIN[st.regions[tgt].t].n}). Tap another key within 2 steps to retarget. 2⚡ per spell.</p><div class="grid">` +
+    const html = `<p class="muted" style="margin-top:0">Target: <b>Key ${tgt}</b> (${D.TERRAIN[st.regions[tgt].t].n}). Tap another key within 2 steps to retarget.</p><div class="grid">` +
       Object.entries(D.SPELLS).map(([k, s]) => { const dis = sacred || st.regions[tgt].t === s.to || !E.canAfford(p, s.cost); return `<button class="card-btn" ${dis ? 'disabled' : ''} data-a="${aj({ a: 'spell', spell: k, key: tgt })}"><span class="big">${s.e}</span><b>${s.n}</b><small>${costChips(s.cost, p)}</small><small class="muted">${esc(s.d)}</small></button>`; }).join('') +
       `</div>${sacred ? '<p class="warn">Z and P are sacred ground.</p>' : ''}`;
     return { title: '🔮 Magic', html };
@@ -575,8 +608,8 @@ const sheets = {
     const tr = D.TRAINABLE.map((t) => { const u = D.UNITS[t]; const c1 = {}, c5 = {}; for (const [k, v] of Object.entries(u.cost)) { c1[k] = Math.max(1, Math.ceil(v * disc)); c5[k] = Math.max(1, Math.ceil(v * 5 * disc)); }
       return `<div class="it"><span style="font-size:26px">${u.e}</span><div class="grow"><b>${u.n}</b> <small class="muted">⚔️${u.atk} ❤️${u.hp}</small><br><small>${costChips(c1, p)}</small></div><button ${!home || !E.canAfford(p, c1) ? 'disabled style="opacity:.4"' : ''} data-a="${aj({ a: 'train', type: t, n: 1 })}">+1</button><button ${!home || !E.canAfford(p, c5) ? 'disabled style="opacity:.4"' : ''} data-a="${aj({ a: 'train', type: t, n: 5 })}">+5</button></div>`; }).join('');
     return { title: '🛡️ Army', html: `<div class="tags">${units}</div><p class="muted">Power <b>⚔️ ${E.powerOf(st, p)}</b> · attack ${Math.round(a.atk)} · health ${Math.round(a.hp)}</p>
-      <h4 style="margin:10px 0 4px">Upgrades <small class="muted">2⚡</small></h4><div class="grid">${up('atk', '⚔️ Strength')}${up('hp', '🛡️ Toughness')}</div>
-      <h4 style="margin:12px 0 4px">Train troops <small class="muted">1⚡ · ${home ? 'ready' : 'only at Z or your own keys'}</small></h4><div class="list">${tr}</div>` };
+      <h4 style="margin:10px 0 4px">Upgrades</h4><div class="grid">${up('atk', '⚔️ Strength')}${up('hp', '🛡️ Toughness')}</div>
+      <h4 style="margin:12px 0 4px">Train troops <small class="muted">${home ? 'ready' : 'only at Z or your own keys'}</small></h4><div class="list">${tr}</div>` };
   },
 
   summon: (st, p) => {
@@ -584,7 +617,7 @@ const sheets = {
     const roost = st.regions[p.pos].st.some((s) => s.by === p.id && s.k === 'roost'); const reach = roost ? 3 : 2;
     const can = sel && D.dist(p.pos, sel) <= reach && sel !== D.START;
     const list = [...D.SUMMONABLE.map((k) => [k, D.CREATURES[k]]), ...Object.entries(st.bestiary).filter(([, v]) => v.type === 'creature')];
-    return { title: '🐉 Summon', html: `<p class="muted" style="margin-top:0">3⚡ each. <b>Tame</b> a beast to fight beside you, or <b>unleash</b> it on a key within ${reach} steps${can ? ` — <b class="good">target: ${sel}</b>` : ' (tap a key on the map to choose a target)'}. Wild beasts ambush anyone who enters — except you and your allies.</p><div class="grid">` +
+    return { title: '🐉 Summon', html: `<p class="muted" style="margin-top:0"><b>Tame</b> a beast to fight beside you, or <b>unleash</b> it on a key within ${reach} steps${can ? ` — <b class="good">target: ${sel}</b>` : ' (tap a key on the map to choose a target)'}. Wild beasts ambush anyone who enters — except you and your allies.</p><div class="grid">` +
       list.map(([k, d]) => { const base = d.cost || { mana: 40, gold: 30 }; const cost = roost ? Object.fromEntries(Object.entries(base).map(([a, v]) => [a, Math.max(1, Math.ceil(v * 0.7))])) : base; const afford = E.canAfford(p, cost);
         return `<div class="card-btn"><span class="big">${d.e}</span><b>${esc(d.n)}</b><small class="muted">⚔️${d.atk} ❤️${d.hp}${d.fly ? ' · flies' : ''}</small><small>${costChips(cost, p)}</small>
           <div class="row" style="gap:6px;margin-top:4px"><button class="btn" style="padding:7px;font-size:12px;box-shadow:none" ${afford ? '' : 'disabled'} data-a="${aj({ a: 'summon', type: k })}">Tame</button><button class="btn gold" style="padding:7px;font-size:12px;box-shadow:none" ${afford && can ? '' : 'disabled'} data-a="${aj({ a: 'summon', type: k, key: sel, wild: true })}">Unleash</button></div></div>`; }).join('') + '</div>' };
@@ -634,7 +667,7 @@ const sheets = {
     const mine = []; for (const k of D.KEYS) { const r = st.regions[k]; for (const m of r.mon) { const d = st.bestiary[m.k]; if (d && d.cr && d.by === p.id) mine.push({ k, e: d.e, n: d.n, hp: Math.round(m.hp), kind: 'mon' }); } for (const x of r.st) { const d = st.bestiary[x.k]; if (d && d.cr && x.by === p.id) mine.push({ k, e: d.e, n: d.n, hp: x.hp, kind: 'st' }); } for (const w of (r.wip || [])) if (w.by === p.id) mine.push({ k, e: '🏗️', n: `${w.n} (${w.done}/${w.need})`, kind: 'wip' }); }
     const army = Object.entries(p.army).filter(([t]) => st.bestiary[t] && st.bestiary[t].cr).map(([t, n]) => `${st.bestiary[t].e} ${esc(st.bestiary[t].n)}${n > 1 ? ' ×' + n : ''}`);
     const ex = ['summon a stone golem that guards the pass', 'create a forest with a river and an abandoned castle', 'raise an army of skeletons', 'a loyal ancient fire dragon with four wings', 'open a portal to another dimension', 'turn the river into lava', 'create a mountain range blocking the route', 'create a plague that infects the wolf', 'create an antidote'];
-    return { title: '✨ Imagine', tall: true, html: `<p class="muted" style="margin-top:0"><b>Imagination is the resource.</b> Describe it in your own words — no gold, no wood, only ⚡ energy, <i>scale</i> (bigger takes more steps) and <i>consequences</i> (creatures have wills). Mastery: <b>${CR.masteryTitle(p)}</b>.</p>
+    return { title: '✨ Imagine', tall: true, html: `<p class="muted" style="margin-top:0"><b>Imagination is the resource.</b> Describe it in your own words — nothing to pay. Your limits are your turn, the <i>scale</i> of the idea and its <i>consequences</i>. Add “on F” to create on another key. Mastery: <b>${CR.masteryTitle(p)}</b>.</p>
       <textarea id="im" rows="3" maxlength="280" placeholder="summon a massive stone golem that breaks a passage through the mountain…" style="width:100%;font-size:16px"></textarea>
       <div class="pvrow" id="impv" style="min-height:22px"></div>
       <div class="row"><button class="btn gold" id="imgo" style="flex:3">✨ Make it real</button><button class="btn ghost" id="imrn" style="flex:1">🎲</button></div>
@@ -644,7 +677,7 @@ const sheets = {
       <p class="muted" style="font-size:13px">Also try: <i>befriend the golem · negotiate with the dragon · inspect the wolf · collapse the passage · continue · attack the barrier</i>. <a href="manual.html#imagine" target="_blank">Full guide</a>.</p>`,
       mount: (b) => {
         const ta = $('#im', b); let t0;
-        const pv = () => { clearTimeout(t0); t0 = setTimeout(() => { const txt = ta.value.trim(); if (!txt) { $('#impv', b).textContent = ''; return; } const r = E.parseCommand(txt, G.st, store.uid); if (!r.act) { $('#impv', b).textContent = '❌ ' + (r.error || ''); return; } const x = E.previewAction(G.st, store.uid, r.act, store.now()); $('#impv', b).innerHTML = x.ok ? `✅ possible · costs <b>${x.ap}⚡</b> only` : `❌ ${esc(x.error)}`; }, 250); };
+        const pv = () => { clearTimeout(t0); t0 = setTimeout(() => { const txt = ta.value.trim(); if (!txt) { $('#impv', b).textContent = ''; return; } const r = E.parseCommand(txt, G.st, store.uid); if (!r.act) { $('#impv', b).textContent = '❌ ' + (r.error || ''); return; } const x = E.previewAction(G.st, store.uid, r.act, store.now()); $('#impv', b).innerHTML = x.ok ? `Possible. Free.` : `❌ ${esc(x.error)}`; }, 250); };
         ta.oninput = pv;
         $('#imgo', b).onclick = async () => { const txt = ta.value.trim(); if (!txt) return; const r = E.parseCommand(txt, G.st, store.uid); if (!r.act) { $('#imout', b).textContent = '❌ ' + (r.error || 'Try “summon…”'); return; } const res = await doAct(r.act); $('#imout', b).textContent = res.ok ? res.msg : '❌ ' + res.error; if (res.ok) { ta.value = ''; $('#impv', b).textContent = ''; } };
         $('#imrn', b).onclick = () => { ta.value = ex[Math.floor(Math.random() * ex.length)]; pv(); };
@@ -684,7 +717,7 @@ const sheets = {
     const resSel = (id, def) => `<select id="${id}">${Object.entries(D.RES).map(([k, v]) => `<option value="${k}" ${k === def ? 'selected' : ''}>${v.e} ${v.n}</option>`).join('')}</select>`;
     return { title: `${i.e} ${esc(i.n)}`, tall: true, html: `${banner(i.art, esc(i.n), esc(i.d))}
       <h4 class="sh">📜 Quest</h4>${q ? `<div class="quest"><b>${esc(q.txt)}</b><div class="pbar"><i style="width:${Math.min(100, q.have / q.need * 100)}%"></i></div><small class="muted">${q.have}/${q.need} · reward ${costText({ ...q.rw, renown: undefined })} +${q.rw.renown}⭐</small><button class="btn ghost" style="margin-top:8px" data-a="${aj({ a: 'quest', op: 'abandon' })}">Abandon quest</button></div>` : actBtn({ a: 'quest', op: 'accept', poi: po.id }, '🙋 Ask the villagers for work', 'btn gold', false)}
-      <h4 class="sh">🤝 Trade <small class="muted">1⚡ · best at a village with your 🏪 market</small></h4>
+      <h4 class="sh">🤝 Trade </h4>
       <div class="row" style="gap:6px">${resSel('tg', 'wood')}<span style="flex:0">→</span>${resSel('tr', 'gold')}<select id="tn" style="flex:.6">${[5, 10, 20, 40].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div id="tpv" class="pvrow"></div><button class="btn full" id="tgo">Trade</button>
       <h4 class="sh">🗣️ Rumors</h4>${news.length ? news.map((h) => `<div class="logline">${esc(h.m)}</div>`).join('') : '<p class="muted mini">All quiet in the realm.</p>'}`,
@@ -730,17 +763,14 @@ const sheets = {
     return { title: `${R.e} ${esc(p.name)}`, tall: true, html: `<div class="profile"><div class="pic" style="background-image:url(${assetUrl('races/' + R.img)})"></div><div><h3 style="margin:0">${esc(R.n)}</h3><p class="muted mini" style="margin:2px 0">${esc(R.role)}</p><p class="mini">${esc(R.d)}</p></div></div>
       <ul class="perks">${R.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="stats"><div><b>${E.powerOf(st, p)}</b><small>⚔️ Power</small></div><div><b>${p.renown || 0}</b><small>⭐ Renown</small></div><div><b>${p.kills || 0}</b><small>🗡️ Slain</small></div><div><b>${p.wins || 0}</b><small>🏆 Crowns</small></div></div>
-      <h4 class="sh">Army</h4><div class="tags">${Object.entries(p.army).map(([t, n]) => { const u = E.unitDef(st, t) || {}; return `<span class="tag">${u.e || '?'} ${esc(u.n || t)} ×${n}</span>`; }).join('')}</div>
-      <p class="muted mini">Income per hour: ${costText(E.incomePerHour(st, p.id)) || 'none yet — build ⛏️ mines, 🚜 farms and 🪓 sawmills.'}</p>` };
+      <h4 class="sh">Army</h4><div class="tags">${Object.entries(p.army).map(([t, n]) => { const u = E.unitDef(st, t) || {}; return `<span class="tag">${u.e || '?'} ${esc(u.n || t)} ×${n}</span>`; }).join('')}</div>` };
   },
 
   energy: (st, p) => {
-    const now = store.now(); const ap = E.apOf(p, now);
-    return { title: '⚡ Energy', html: `<p style="margin-top:0">You have <b>${fmt(ap)}</b> of ${E.capOf(p)} energy. Almost everything you do costs a little — and the price is always shown <b>before</b> you commit.</p>
-      <div class="grid2"><button class="card-btn ${p.mode === 'quick' ? 'sel' : ''}" data-a="${aj({ a: 'mode', mode: 'quick' })}"><span class="big">⚡</span><b>Quick play</b><small class="muted">1 energy every 6 min (max ${D.CONF.QUICK_CAP}). Perfect for 5-minute check-ins.</small></button>
-      <button class="card-btn ${p.mode === 'saga' ? 'sel' : ''}" data-a="${aj({ a: 'mode', mode: 'saga' })}"><span class="big">🏰</span><b>Weekend saga</b><small class="muted">Fast refill while you’re actively playing (max ${D.CONF.SAGA_CAP}). For long sessions.</small></button></div>
-      <p class="muted mini">You can switch any time — same character, same world. Energy keeps refilling while you’re away.</p>
-      <h4 class="sh">Typical prices</h4><div class="logline">🧭 Travel 1–3 · 🌲 Harvest 1 · 🕳️ Cave 3 · ⚔️ Fight 2 · 🏗️ Build 3 · 🔮 Spell 2</div>` };
+    const tn = st.tn || {}; const laws = [['Imagination is the resource', 'Nothing you create or move costs gold, wood or energy. Describe it and it can exist.'], ['One move, one creation', 'Each turn you may move to one place and create one thing, on any key. Then the turn passes.'], ['Scale has consequences', 'A mountain range is harder to raise than a campfire, and a dragon has a will of its own.'], ['Everything is real', 'What you make is shared with every player. It has strengths, weaknesses and an owner others can fight, befriend or outwit.'], ['Possibility, not permission', 'Renown and mastery unlock grander things to imagine, never the right to try.']];
+    return { title: 'Turns and the Five Laws', tall: true, html: `<p style="margin-top:0">Round <b>${tn.n || 1}</b>. ${tn.uid === p.id ? 'It is <b>your turn</b>.' : 'Waiting for <b>' + esc((st.players[tn.uid] || {}).name || 'another player') + '</b>.'}</p>
+      <div class="laws">${laws.map(([t, d], i) => `<div class="law"><span>${i + 1}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div>
+      <p class="muted mini">Type “summon a dragon on F” to hinder a rival on another key. With no key named, it appears where you stand. ${st.set.turnMs ? 'Idle players are skipped when the turn timer runs out.' : 'This realm has no turn timer.'}</p>` };
   },
 
   realms: () => ({ title: '🔄 My realms', html: '<div id="rl" class="list"><small class="muted">Loading…</small></div><button class="btn ghost full" style="margin-top:10px" id="rlHome">🏠 Back to lobby</button>', mount: (b) => {
@@ -757,8 +787,8 @@ const sheets = {
       ${st.set.host === store.uid ? `<button class="btn ghost full" style="margin-top:8px" data-a="${aj({ a: 'lock', on: !st.set.locked })}">${st.set.locked ? '🔓 Open realm to new heroes' : '🔒 Close realm to new heroes'}</button>` : ''}</div>
     <div class="card"><b>Goal</b><p class="muted" style="font-size:14px;margin:4px 0">${D.VICTORY[st.set.win] ? D.VICTORY[st.set.win].e + ' <b>' + D.VICTORY[st.set.win].n + '</b> — ' + esc(D.VICTORY[st.set.win].d) : ''}${st.set.win === 'race' && st.set.coronationMs ? ` Hold ${D.GOAL} for ${clock(st.set.coronationMs)} to be crowned.` : ''}${st.set.goal && st.set.win !== 'race' && st.set.win !== 'sandbox' ? ` Target: <b>${st.set.goal}</b>.` : ''}</p>
       ${st.legends.length ? '<b>🏆 Legends</b>' + st.legends.slice().reverse().map((l) => `<div class="logline">Era ${l.era}: <b style="color:${l.color}">${esc(l.name)}</b> ${(D.RACES[l.race] || {}).e || ''}</div>`).join('') : ''}</div>
-    <div class="card"><b>The rules of the world</b><p class="muted" style="font-size:14px;margin:4px 0">You can try almost anything. Each action must be <b>possible</b> (terrain, ownership), <b>in reach</b> (your key or a neighbor; close enough to touch), and <b>affordable</b> (⚡ + resources). Buttons show the exact cost first, and say why when something isn’t allowed.</p></div>
-    <div class="grid" style="margin-top:6px"><button class="card-btn" data-go="energy"><span class="big">⚡</span><b>Energy & modes</b></button><button class="card-btn" data-go="chronicle"><span class="big">📖</span><b>Chronicle</b></button><button class="card-btn" data-go="realms"><span class="big">🔄</span><b>My realms</b></button><button class="card-btn" data-go="text"><span class="big">⌨️</span><b>Text play</b></button></div>
+    <div class="card"><b>The rules of the world</b><p class="muted" style="font-size:14px;margin:4px 0">Nothing costs anything. Each turn you may <b>move once</b> and <b>create once</b>, on any key. Anything possible in the world can be imagined; the limits are your actions, the scale of the idea and the consequences.</p></div>
+    <div class="grid" style="margin-top:6px"><button class="card-btn" data-go="energy"><span class="big">⚖️</span><b>Turns and laws</b></button><button class="card-btn" data-go="chronicle"><span class="big">📖</span><b>Chronicle</b></button><button class="card-btn" data-go="realms"><span class="big">🔄</span><b>My realms</b></button><button class="card-btn" data-go="text"><span class="big">⌨️</span><b>Text play</b></button></div>
     <div class="row" style="margin-top:10px"><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/settings">⚙︎ Settings</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="manual.html" target="_blank">📖 Manual</a><a class="btn ghost" style="text-align:center;text-decoration:none;color:inherit" href="#/">🏠 Lobby</a></div>`,
     mount: (b) => {
       const link = location.href.split('#')[0] + '#/c/' + encodeURIComponent(G.cid);
@@ -774,9 +804,9 @@ function guideSheet() {
   const slides = [
     ['🗺️', 'Two layers, one world', 'The <b>map</b> shows the 26 permanent territories of the original landscape — three rows, just like your keyboard. Pick where to go. Tap <b>🌲 Explore</b> to walk around <i>inside</i> a territory — find villages, caves, ruins, monsters and secret paths.'],
     ['🎯', 'Your goal', goal === 'race' ? `Be first to the <b>Last Key (${D.GOAL})</b> and hold it. The line at the top of the screen always tells you the next thing to do.` : goal === 'conquest' ? 'Rule enough territories. Claim land with a 🚩 banner or build a castle. The top line tracks your progress.' : goal === 'renown' ? 'Earn ⭐ renown by exploring, fighting and building. The top line tracks your progress.' : 'No ending — build, explore and reshape the world with friends.'],
-    ['🧭', 'Travel', 'Tap <b>Travel</b> and pick a direction. Each step costs a little ⚡ energy; mountains and swamps cost more. You can also tap any key on the map.'],
+    ['🧭', 'Take turns', 'Tap <b>Travel</b> and pick a direction. Moving is free: one key per turn. You can also tap any key on the map.'],
     ['🕹️', 'Explore', 'Drag the stick to walk, drag the screen to look around. Walk up to something and the <b>big button</b> does the right thing: chop, mine, talk, fight, build. Walk to a glowing archway to cross into the next territory.'],
-    ['⚖️', 'Everything follows the same rules', 'You can try almost anything. If it’s <b>possible</b>, <b>in reach</b> and <b>affordable</b>, it works — and every button shows its cost <i>before</i> you press it. Your changes (castles, bridges, floods, dragons) stay for everyone, forever.'],
+    ['⚖️', 'Everything follows the same rules', 'Nothing costs anything. On your turn you may move once and create once, on any key — even to hinder a rival. Your changes (castles, bridges, floods, dragons) stay for everyone, forever.'],
   ];
   let i = 0;
   const html = () => `<div class="guide"><div class="gi">${slides[i][0]}</div><h3>${slides[i][1]}</h3><p>${slides[i][2]}</p><div class="dots">${slides.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>

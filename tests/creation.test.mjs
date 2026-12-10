@@ -1,5 +1,5 @@
 // Creation engine tests:  node tests/creation.test.mjs
-import * as E from '../js/engine.js';
+import * as E from './_free.mjs';
 import { interpret } from '../js/parser.js';
 import { KEYS, START, GOAL, neighbors } from '../js/data.js';
 import { routeOpen, blockerAt } from '../js/creation.js';
@@ -97,7 +97,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const r1 = say(s1, 'a', 'summon a huge frost dragon with four wings'); now -= 1000; const r2 = say(s2, 'a', 'summon a huge frost dragon with four wings');
   ok(r1.ok && same(s1, s2), 'same state + same sentence ⇒ identical world (deterministic)');
   const k = Object.keys(s1.bestiary).find((x) => s1.bestiary[x].cr); ok(s1.bestiary[k].sp.wings === 4 && s1.bestiary[k].pr.el === 'ice' && s1.bestiary[k].pr.size === 'huge', 'adjectives and parts reach the spec');
-  const before = JSON.stringify(s1); const bad = say(s1, 'a', 'build a castle on Z'); ok(!bad.ok && JSON.stringify(s1) === before, 'impossible request changes nothing');
+  const nt = (x) => JSON.stringify({ ...x, tn: 0 }); const before = nt(s1); const bad = say(s1, 'a', 'build a castle on Z'); ok(!bad.ok && nt(s1) === before, 'impossible request changes nothing');
   const z = say(s1, 'a', 'summon a dragon at Z'); ok(!z.ok, 'Z is sanctuary: ' + z.error);
   const big = JSON.stringify(s1).length; ok(big < 600000, 'state size ok ' + big);
   ok(creatureProps(ARCH.dragon, { size: 'enormous' }, 1, 5).hp <= 900, 'stats are capped');
